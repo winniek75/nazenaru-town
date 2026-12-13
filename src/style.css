@@ -197,3 +197,18 @@ body:has(.quest) { background: linear-gradient(180deg, var(--night), #35206e 60%
 @keyframes shake { 20% { transform: translateX(-9px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(4px); } }
 .hp-open { animation: none; }
 @media (prefers-reduced-motion: reduce) { .stamp, .panel-shake { animation: none; } }
+
+/* 見直しと、わからないとき */
+.lookback { display: flex; flex-direction: column; gap: 6px; }
+.again .listen { margin-top: 8px; padding: 8px 14px; font-size: 15px; }
+.again .subtitle { margin-top: 8px; }
+.past { margin: 8px 0 0; padding: 10px 12px; background: #fff; font-size: 14px; }
+.past dt { font-weight: 700; } .past dd { margin: 0 0 8px; color: #b3123b; font-weight: 700; } .past dd:last-child { margin-bottom: 0; }
+.help { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding-top: 10px; border-top: 2px dashed rgba(26,18,51,.3); }
+.help-title { font-size: 13px; font-weight: 700; }
+.stuck { align-self: flex-start; padding: 8px 14px; font-size: 15px; font-weight: 700; color: #fff; background: var(--ink); border: 2px solid var(--ink); border-radius: 999px; }
+.stuck:focus-visible { outline: 3px solid var(--math); outline-offset: 3px; }
+.panel-reveal { background: #eef4ff; align-items: flex-start; }
+.reveal-a { border-color: var(--math); }
+.panel-reveal .go { align-self: stretch; }
+.panel-reveal .right-note { border-left-color: var(--math); }

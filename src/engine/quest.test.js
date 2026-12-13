@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildSteps, isCorrect, startQuest, answer, useHint, retry, resume, hintsFor, HEARTS } from './quest.js';
+import { buildSteps, isCorrect, startQuest, answer, useHint, retry, resume, hintsFor, canReveal, reveal, HEARTS } from './quest.js';
 
 const load = (p) => JSON.parse(readFileSync(new URL(`../../content/theme1/${p}`, import.meta.url), 'utf8'));
 const quests = load('quests.json'); const play = load('play.json');
@@ -135,4 +135,41 @@ test('数字の答えは、全角、カンマ、単位つきでも正解にな�
   assert.ok(!isCorrect({ n: 20 }, '2 0 1')); assert.ok(isCorrect({ nums: [1600, 700] }, ['1,600', '700'])); assert.ok(!isCorrect({ nums: [1600, 700] }, ['700', '1600']));
   assert.ok(isCorrect({ sum: 3000, parts: [1, 2, 3, 4] }, ['1000', '1000', '500', '500'])); assert.ok(!isCorrect({ sum: 3000, parts: [1, 2, 3, 4] }, ['3000', '-1', '1', '0']));
   assert.ok(isCorrect({ c: ['a', 'b', 'c'], ok: [0, 2] }, [2, 0])); assert.ok(!isCorrect({ c: ['a', 'b', 'c'], ok: [0, 2] }, [0]));
+});
+
+test('ヒントを全部見てもわからないときは、答えを見て先に進める', () => {
+  const [q, p] = Q(1); let { state } = startQuest(q, p); const steps = buildSteps(q, p);
+  while (steps[state.step].phase !== 'think') state = answer(state, q, p, right(steps[state.step])).state;
+  assert.equal(canReveal(state, q, p), false, 'ヒントを見る前は、答えを見られない');
+  assert.equal(reveal(state, q, p).events.length, 0);
+  for (let i = 0; i < 3; i++) state = useHint(state, q, p).state;
+  assert.equal(canReveal(state, q, p), true);
+  const at = state.step; const r = reveal(state, q, p);
+  assert.equal(r.state.step, at + 1); assert.equal(r.state.hits, 1); assert.equal(r.state.combo, 0);
+  assert.equal(r.state.hearts, state.hearts, 'やる気は減らない'); assert.equal(r.state.revealed, 1);
+  assert.equal(r.events[0].type, 'reveal'); assert.equal(r.events[0].data.i, 0);
+});
+
+test('答えを見ながらでも、最後までクリアできる。見た回数が記録に残る', () => {
+  for (const q of quests) {
+    const p = play[q.id]; let { state } = startQuest(q, p); const steps = buildSteps(q, p); const log = [];
+    while (state.status === 'play') {
+      const step = steps[state.step];
+      if (step.phase === 'think') { while (!canReveal(state, q, p)) state = useHint(state, q, p).state; const r = reveal(state, q, p); state = r.state; log.push(...r.events); }
+      else { const r = answer(state, q, p, right(step)); state = r.state; log.push(...r.events); }
+    }
+    assert.equal(state.status, 'won'); assert.equal(log.at(-1).data.revealed, q.think.length);
+  }
+});
+
+test('聞き取りと「伝える」は、2回まちがえると答えを見られる', () => {
+  const [q, p] = Q(1); let { state } = startQuest(q, p); const steps = buildSteps(q, p);
+  assert.equal(canReveal(state, q, p), false);
+  state = answer(state, q, p, [0]).state; assert.equal(canReveal(state, q, p), false);
+  state = answer(state, q, p, [2]).state; assert.equal(canReveal(state, q, p), true);
+  state = reveal(state, q, p).state; assert.equal(steps[state.step].phase, 'read');
+  assert.equal(canReveal(state, q, p), false, '読み解く には答えがない');
+  while (steps[state.step].phase !== 'tell') state = answer(state, q, p, right(steps[state.step])).state;
+  state = answer(state, q, p, [1]).state; state = answer(state, q, p, [2]).state;
+  state = reveal(state, q, p).state; assert.deepEqual(state.told, [[0]]);
 });

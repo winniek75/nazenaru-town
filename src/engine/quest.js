@@ -47,7 +47,7 @@ const keyOf = (input) => JSON.stringify([].concat(input).map((v) => (typeof v ==
 const ev = (type, state, data = {}) => ({ type, questId: state.questId, data: { ...data, state } });
 
 export function startQuest(quest) {
-  const state = { questId: quest.id, step: 0, hearts: HEARTS, hits: 0, combo: 0, maxCombo: 0, hintsShown: 0, hintsUsed: 0, misses: 0, retries: 0, tried: [], told: [], status: 'play' };
+  const state = { questId: quest.id, step: 0, hearts: HEARTS, hits: 0, combo: 0, maxCombo: 0, hintsShown: 0, hintsUsed: 0, misses: 0, retries: 0, revealed: 0, tried: [], told: [], status: 'play' };
   return { state, events: [ev('quest_start', state)] };
 }
 
@@ -74,7 +74,7 @@ export function answer(state, quest, play, input) {
     if (step.phase === 'think') { next.hits += 1; next.combo += 1; next.maxCombo = Math.max(next.maxCombo, next.combo); }
     advance(next);
     const events = [ev('answer', next, { phase: step.phase, i: step.i, correct: true, input })];
-    if (next.status === 'won') events.push(ev('quest_clear', next, { hintsUsed: next.hintsUsed, misses: next.misses, retries: next.retries, maxCombo: next.maxCombo }));
+    if (next.status === 'won') events.push(ev('quest_clear', next, clearData(next)));
     return { state: next, events, result: 'correct' };
   }
   const next = { ...state, tried: [...state.tried, key], misses: state.misses + 1 };
@@ -94,6 +94,39 @@ export function useHint(state, quest, play) {
   if (state.status !== 'play' || state.hintsShown >= hintCount(state, quest, play)) return { state, events: [] };
   const next = { ...state, hintsShown: state.hintsShown + 1, hintsUsed: state.hintsUsed + 1 };
   return { state: next, events: [ev('hint', next, { level: next.hintsShown })] };
+}
+
+const clearData = (s) => ({ hintsUsed: s.hintsUsed, misses: s.misses, retries: s.retries, revealed: s.revealed, maxCombo: s.maxCombo });
+
+// 答えを見られるか。「考える」はヒントを全部見たあと。聞き取りと「伝える」は2回まちがえたあと。
+export function canReveal(state, quest, play) {
+  if (state.status !== 'play') return false;
+  const step = buildSteps(quest, play)[state.step];
+  if (!step || step.phase === 'read') return false;
+  if (step.phase === 'think') return state.hintsShown >= (step.input.hints?.length ?? 0);
+  return state.tried.length >= 2;
+}
+
+// その問題の正しい答えの一例（画面に入れる形）
+export function rightInput(spec) {
+  if (spec.c) return spec.any ? [0] : [...spec.ok];
+  if (spec.n != null) return String(spec.n);
+  if (spec.nums) return spec.nums.map(String);
+  const each = Math.floor(spec.sum / spec.parts.length);
+  return spec.parts.map((_, i) => String(i === 0 ? spec.sum - each * (spec.parts.length - 1) : each));
+}
+
+// 答えを見て先に進む。やる気は減らない。コンボは切れる。見たことは記録に残る。
+export function reveal(state, quest, play) {
+  if (!canReveal(state, quest, play)) return { state, events: [] };
+  const steps = buildSteps(quest, play); const step = steps[state.step];
+  const next = { ...state, combo: 0, revealed: (state.revealed ?? 0) + 1, tried: [], hintsShown: 0, step: state.step + 1 };
+  if (step.phase === 'think') next.hits += 1;
+  if (step.phase === 'tell') next.told = [...(state.told ?? []), rightInput(step.input)];
+  if (next.step >= steps.length) next.status = 'won';
+  const events = [ev('reveal', next, { phase: step.phase, i: step.i })];
+  if (next.status === 'won') events.push(ev('quest_clear', next, clearData(next)));
+  return { state: next, events };
 }
 
 // 負けたあとのやり直し。同じ問題から、やる気を満タンにして、ヒントを1つ見せて始める。
