@@ -1,35 +1,79 @@
 :root {
-  --paper: #fff4d6; --ink: #2b2140; --line: #2b2140;
-  --jp: #ff6b6b; --soc: #ffa62b; --math: #3d8bfd; --sci: #2fbf71; --money: #f2c200; --en: #b96bff;
-  --shutter: #cfc7b8;
+  --night: #1f1650; --dusk: #5b2a86; --glow: #ff7d5a; --bulb: #ffd84a; --cream: #fff1d6; --road: #241b3d;
+  --steel: #9aa3bd; --steel-dark: #6c7594; --ink: #1a1233;
+  --jp: #ff4f79; --soc: #ff9d2e; --math: #2f9bff; --sci: #19c58a; --money: #ffd21f; --en: #b46bff;
+  --display: 'Dela Gothic One', 'Hiragino Kaku Gothic StdN', sans-serif;
+  --body: 'Zen Kaku Gothic New', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--paper); color: var(--ink); font-family: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', 'Yu Gothic', sans-serif; font-weight: 500; line-height: 1.6;
-  background-image: radial-gradient(circle at 12px 12px, rgba(43,33,64,.07) 2px, transparent 2.5px); background-size: 24px 24px; }
-.town { max-width: 760px; margin: 0 auto; padding: 28px 16px 48px; }
-.town-head { text-align: center; margin-bottom: 28px; }
-.logo { margin: 0; font-size: clamp(40px, 12vw, 68px); font-weight: 900; line-height: 1.1; letter-spacing: .02em; }
-.logo span { display: inline-block; -webkit-text-stroke: 2px var(--line); paint-order: stroke fill; text-shadow: 4px 4px 0 var(--line); }
-.logo-naze { color: var(--math); transform: rotate(-3deg); }
-.logo-naru { color: var(--jp); transform: rotate(2deg); margin: 0 .06em; }
-.logo-town { color: var(--money); font-size: .62em; }
-.tagline { margin: 14px auto 4px; font-weight: 700; max-width: 22em; }
-.by { margin: 0; font-size: 13px; letter-spacing: .12em; opacity: .7; }
-.area { background: #fff; border: 3px solid var(--line); border-radius: 22px; padding: 18px 14px 20px; box-shadow: 6px 6px 0 var(--line); }
-.area-name { margin: 0; font-size: 24px; font-weight: 900; }
-.area-note { margin: 2px 0 14px; font-size: 14px; }
-.street { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-.shop { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 12px 12px 40px; border: 3px solid var(--line); border-radius: 16px; background: var(--paper); min-height: 150px; }
-.shop[data-field='ボス戦'] { background: #ffe1ea; grid-column: span 2; }
-.shop-no { font-size: 12px; font-weight: 700; opacity: .7; }
-.shop-enemy { font-size: 16px; font-weight: 900; line-height: 1.35; }
-.shop-trouble { font-size: 13px; }
-.powers { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.power { font-size: 11px; font-weight: 700; padding: 1px 8px; border: 2px solid var(--line); border-radius: 999px; background: #fff; }
-.power-jp { background: var(--jp); color: #fff; } .power-soc { background: var(--soc); } .power-math { background: var(--math); color: #fff; }
-.power-sci { background: var(--sci); } .power-money { background: var(--money); } .power-en { background: var(--en); color: #fff; }
-.shutter { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-size: 12px; font-weight: 700; padding: 5px 0; border-top: 3px solid var(--line); border-radius: 0 0 12px 12px;
-  background: repeating-linear-gradient(180deg, var(--shutter) 0 5px, #b9b0a0 5px 7px); }
-.foot { margin-top: 22px; text-align: center; font-size: 13px; opacity: .8; }
-@media (max-width: 360px) { .shop[data-field='ボス戦'] { grid-column: span 1; } }
+body { margin: 0; min-height: 100vh; color: var(--cream); font-family: var(--body); font-weight: 500; line-height: 1.6; background: var(--road); }
+
+.town { min-height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+  background:
+    radial-gradient(1.5px 1.5px at 12% 8%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 34% 15%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 58% 6%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 68% 20%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 24% 26%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 92% 28%, #fff 50%, transparent 51%),
+    linear-gradient(180deg, var(--night) 0%, var(--dusk) 46%, var(--glow) 88%, #ffb36b 100%);
+}
+
+/* 入口のアーチ */
+.gate { padding: 34px 20px 0; max-width: 560px; width: 100%; margin: 0 auto; }
+.arch { position: relative; padding: 30px 12px 16px; border: 5px solid var(--cream); border-bottom: 0; border-radius: 280px 280px 0 0 / 150px 150px 0 0; background: rgba(31,22,80,.55); }
+.arch::before { content: ''; position: absolute; inset: 7px 7px 0; border: 7px dotted var(--bulb); border-bottom: 0; border-radius: inherit; filter: drop-shadow(0 0 6px rgba(255,216,74,.9)); animation: bulbs 1.6s steps(2, jump-none) 3; }
+@keyframes bulbs { 50% { opacity: .35; } }
+.logo { margin: 14px 0 0; text-align: center; font-family: var(--display); font-weight: 400; line-height: 1; white-space: nowrap; font-size: clamp(44px, 19vw, 96px); letter-spacing: -.02em; }
+.logo span { display: inline-block; }
+.logo-naze { color: var(--math); text-shadow: 0 0 18px rgba(47,155,255,.75), 3px 3px 0 var(--ink); transform: rotate(-4deg) translateY(4px); }
+.logo-naru { color: var(--bulb); text-shadow: 0 0 18px rgba(255,216,74,.8), 3px 3px 0 var(--ink); transform: rotate(3deg); }
+.logo .logo-town { display: block; margin-top: 8px; font-size: .38em; letter-spacing: .5em; text-indent: .5em; color: var(--cream); text-shadow: 2px 2px 0 var(--ink); }
+.gate-board { margin: 0; padding: 9px 12px; text-align: center; font-weight: 700; font-size: 17px; color: var(--ink); background: var(--cream); border: 5px solid var(--cream); border-top-color: var(--ink); }
+.gate-q { color: #1565c9; } .gate-a { color: #d6204e; }
+.gate-by { margin: 0 34px; padding: 3px 0 26px; font-size: 12px; letter-spacing: .2em; text-align: center; border-left: 12px solid var(--cream); border-right: 12px solid var(--cream); }
+
+/* 通りの名前 */
+.street-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 20px 10px; margin-top: auto; }
+.street-name { margin: 0; font-family: var(--display); font-weight: 400; font-size: 20px; color: var(--cream); text-shadow: 2px 2px 0 var(--ink); }
+.street-count { margin: 0; font-weight: 700; font-size: 14px; color: var(--bulb); white-space: nowrap; }
+
+/* 商店街 */
+.street-scroll { overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; padding-bottom: 46px;
+  background: linear-gradient(180deg, transparent 0 calc(100% - 46px), var(--road) calc(100% - 46px)),
+    repeating-linear-gradient(90deg, var(--cream) 0 26px, transparent 26px 60px) left 0 bottom 20px / 100% 4px no-repeat; }
+.street-scroll::-webkit-scrollbar { display: none; }
+.street-scroll:focus-visible { outline: 3px solid var(--bulb); outline-offset: -3px; }
+.street { list-style: none; margin: 0; padding: 0 20px; display: flex; align-items: flex-end; gap: 10px; width: max-content; }
+
+.shop { --h: 300px; display: flex; align-items: flex-end; scroll-snap-align: start; scroll-margin-left: 20px; }
+.sign { align-self: stretch; height: var(--h); margin-top: auto; width: 40px; display: flex; justify-content: center; padding: 10px 0; background: var(--c); border: 3px solid var(--ink); border-right: 0; border-radius: 8px 0 0 0; }
+.sign-name { writing-mode: vertical-rl; font-family: var(--display); font-size: 15px; line-height: 1; color: var(--ink); letter-spacing: .04em; white-space: nowrap; }
+.front { position: relative; width: 168px; height: var(--h); display: flex; flex-direction: column; background: #3b2f66; border: 3px solid var(--ink); }
+.awning { height: 34px; flex: none; border-bottom: 3px solid var(--ink); background: repeating-linear-gradient(90deg, var(--c) 0 21px, var(--cream) 21px 42px); clip-path: polygon(0 0, 100% 0, 100% 78%, 93.75% 100%, 87.5% 78%, 81.25% 100%, 75% 78%, 68.75% 100%, 62.5% 78%, 56.25% 100%, 50% 78%, 43.75% 100%, 37.5% 78%, 31.25% 100%, 25% 78%, 18.75% 100%, 12.5% 78%, 6.25% 100%, 0 78%); }
+.lanterns { position: absolute; top: 30px; left: 8px; display: flex; gap: 5px; z-index: 1; }
+.lantern { width: 26px; height: 32px; display: grid; place-items: center; border: 2.5px solid var(--ink); border-radius: 45% / 38%; font-weight: 700; font-size: 14px; line-height: 1; color: var(--ink); box-shadow: 0 0 10px 1px currentColor; }
+.lantern-jp { background: var(--jp); } .lantern-soc { background: var(--soc); } .lantern-math { background: var(--math); }
+.lantern-sci { background: var(--sci); } .lantern-money { background: var(--money); } .lantern-en { background: var(--en); }
+.lantern { box-shadow: 0 0 12px rgba(255,241,214,.55); }
+.shutter { position: relative; flex: 1; margin: 34px 10px 0; display: grid; place-items: center; border: 3px solid var(--ink); border-bottom: 0;
+  background: repeating-linear-gradient(180deg, var(--steel) 0 11px, var(--steel-dark) 11px 14px); }
+.shutter-no { position: absolute; top: 8px; right: 10px; font-family: var(--display); font-size: 22px; line-height: 1; color: rgba(26,18,51,.55); }
+.shutter-mark { font-family: var(--display); font-size: 120px; line-height: 1; color: var(--cream); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; transform: rotate(-8deg); text-shadow: 5px 5px 0 rgba(26,18,51,.35); }
+.shop:nth-child(even) .shutter-mark { transform: rotate(6deg); }
+.paper { position: absolute; left: 8px; bottom: 14px; max-width: calc(100% - 16px); padding: 4px 8px; font-size: 13px; font-weight: 700; line-height: 1.35; color: var(--ink); background: #fff; transform: rotate(-3deg); box-shadow: 2px 2px 0 rgba(26,18,51,.4); }
+.paper::before { content: ''; position: absolute; top: -7px; left: 50%; width: 30px; height: 12px; margin-left: -15px; background: rgba(255,216,74,.85); transform: rotate(4deg); }
+
+.shop-boss { --h: 340px; }
+.shop-boss .front { width: 250px; background: #2a1d55; }
+.shop-boss .sign { width: 46px; background: var(--ink); border-color: var(--bulb); }
+.shop-boss .sign-name { color: var(--bulb); font-size: 16px; }
+.shop-boss .awning { background: repeating-linear-gradient(90deg, var(--ink) 0 21px, var(--bulb) 21px 42px); }
+.shop-boss .shutter { background: repeating-linear-gradient(180deg, #6f6a8f 0 11px, #4a456b 11px 14px); }
+.shop-boss .shutter-mark { font-size: 150px; color: var(--bulb); }
+
+.shop-lit .shutter { background: var(--bulb); }
+.shop-lit .shutter-mark { color: #d6204e; }
+
+.town-note { margin: 0; padding: 14px 20px 26px; font-size: 13px; background: var(--road); color: rgba(255,241,214,.8); }
+
+@media (min-width: 700px) { .gate { padding-top: 48px; } .street, .street-head { padding-left: max(20px, calc(50vw - 280px)); } }
+@media (prefers-reduced-motion: reduce) { .arch::before { animation: none; } }
