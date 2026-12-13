@@ -1,5 +1,5 @@
 // クエストの画面。進行の判定は engine/quest.js にまかせ、ここは見せるだけ。
-import { buildSteps, answer, useHint, retry, hintsFor, HEARTS, MAX_HINTS } from '../engine/quest.js';
+import { buildSteps, answer, useHint, retry, hintsFor, hintCount, HEARTS } from '../engine/quest.js';
 import { POWERS } from './town.js';
 import { el, button } from './dom.js';
 
@@ -12,11 +12,19 @@ export function renderQuest(root, { quest, play, state: initial, soundOn, onEven
   const steps = buildSteps(quest, play);
   const audio = soundOn ? new Audio(`/audio/theme1/q${String(quest.no).padStart(2, '0')}.mp3`) : null;
 
+  let flash = null; // 正解した直後に見せる結果。「つぎへ」で消える
+  let shake = false;
   const apply = (r, msg) => { state = r.state; if (r.events.length) onEvents(r.events); message = msg ?? ''; draw(); };
   const submit = (input) => {
-    const phase = steps[state.step].phase;
+    const step = steps[state.step];
     const r = answer(state, quest, play, input);
-    const msg = { correct: phase === 'think' ? (r.state.combo >= 2 ? `ヒット! ${r.state.combo}コンボ` : 'ヒット!') : '', wrong: phase === 'think' ? 'はずれ。やる気が1つ減った。' : 'ちがうみたい。もう一度。', repeat: 'それは、さっきためした答え。', empty: '答えを入れてね。', ignored: '' }[r.result];
+    if (r.result === 'correct' && step.phase !== 'read') {
+      const spec = step.input; const picked = [].concat(input);
+      const said = spec.c ? picked.map((k) => spec.c[k]).join('、') : picked.map((v) => `${String(v).normalize('NFKC').trim()}${spec.unit && picked.length === 1 ? spec.unit : ''}`).join('、');
+      flash = { step, said, combo: r.state.combo, last: r.state.status === 'won' };
+    }
+    shake = r.result === 'wrong';
+    const msg = { correct: '', wrong: step.phase === 'think' ? 'ざんねん、はずれ。やる気が1つ減った。' : 'ざんねん、ちがうみたい。もう一度。', repeat: 'それは、さっきためした答え。', empty: '答えを入れてね。', ignored: '' }[r.result];
     apply(r, msg);
   };
 
@@ -97,7 +105,19 @@ export function renderQuest(root, { quest, play, state: initial, soundOn, onEven
     PHASES.forEach(([, label], i) => { const li = el('li', i === now ? 'phase phase-now' : i < now ? 'phase phase-done' : 'phase', label); if (i === now) li.setAttribute('aria-current', 'step'); nav.append(li); });
     page.append(nav);
 
-    const panel = el('section', 'panel');
+    const panel = el('section', shake ? 'panel panel-shake' : 'panel'); shake = false;
+    if (flash) {
+      const f = flash; panel.classList.add('panel-right');
+      const stamp = el('p', 'stamp', '正解!'); stamp.setAttribute('role', 'status');
+      panel.append(stamp);
+      panel.append(el('p', 'right-kind', f.step.phase === 'think' ? (f.combo >= 2 ? `${f.combo}れんぞくヒット! シャッターが1まい開いた` : 'ヒット! シャッターが1まい開いた') : f.step.phase === 'listen' ? 'よく聞けた! 弱点が見えてきた' : f.last ? 'とどめの一言が決まった!' : 'その調子。もう1つ、うめよう'));
+      if (f.step.phase !== 'tell') panel.append(el('p', 'right-q', f.step.q));
+      const ans = el('p', 'right-a'); ans.append(el('span', 'right-a-label', 'きみの答え'), el('strong', null, f.said)); panel.append(ans);
+      if (f.step.note) panel.append(el('p', 'right-note', f.step.note));
+      const next = button('go', f.last ? 'とどめをさす' : 'つぎへ', () => { flash = null; draw(); });
+      panel.append(next); page.append(panel); root.append(page); next.focus({ preventScroll: true });
+      return;
+    }
     if (state.status === 'won') {
       panel.append(el('h2', 'panel-title', 'クエストクリア'), el('p', 'serif', quest.win), el('p', 'reward', quest.reward));
       const pass = el('p', 'password'); pass.append(el('span', 'password-label', '合言葉'), el('strong', null, quest.english)); panel.append(pass);
@@ -119,12 +139,12 @@ export function renderQuest(root, { quest, play, state: initial, soundOn, onEven
       const more = el('details', 'again'); more.append(el('summary', null, '資料をもう一度見る'), el('p', 'material', quest.read)); panel.append(more);
       panel.append(step.phase === 'tell' ? tellLine(step) : el('p', 'question', step.q), inputFor(step));
       if (step.phase === 'think') {
-        const shown = hintsFor(state, quest, play); const max = quest.hintStyle === 'helpers' ? 1 : MAX_HINTS;
-        if (shown.length) { const ul = el('ul', 'hints'); shown.forEach((h) => ul.append(el('li', null, h))); panel.append(ul); }
-        if (state.hintsShown < max) panel.append(button('hint', quest.hintStyle === 'helpers' ? '助っ人をよぶ' : `ヒントをもらう（あと${max - state.hintsShown}回）`, () => apply(useHint(state, quest))));
+        const shown = hintsFor(state, quest, play); const max = hintCount(state, quest, play);
+        if (shown.length) { const box = el('div', 'hints'); box.append(el('p', 'hints-title', quest.hintStyle === 'helpers' ? '助っ人のひとこと' : 'この問題のヒント')); const ol = el('ol'); shown.forEach((h) => ol.append(el('li', null, h))); box.append(ol); panel.append(box); }
+        if (state.hintsShown < max) panel.append(button('hint', quest.hintStyle === 'helpers' ? '助っ人をよぶ' : state.hintsShown === 0 ? 'この問題のヒントをもらう' : `もっとヒントをもらう（あと${max - state.hintsShown}回）`, () => apply(useHint(state, quest, play), message)));
       }
     }
-    if (message) { const m = el('p', 'message', message); m.setAttribute('role', 'status'); panel.append(m); }
+    if (message) { const m = el('p', 'message', message); m.setAttribute('role', 'status'); const at = panel.querySelector('.answer'); if (at) at.before(m); else panel.append(m); }
     page.append(panel);
     root.append(page);
     root.querySelector('.num-input')?.focus({ preventScroll: true });

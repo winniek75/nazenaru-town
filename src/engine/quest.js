@@ -1,6 +1,5 @@
 // クエストの進行。画面に触れない。どの関数も、新しい状態と、記録する出来事を返す。
 export const HEARTS = 3;
-export const MAX_HINTS = 3;
 
 // 台本と答え方から、1歩ずつの並びを作る。聞く→読み解く→考える→伝える。
 export function buildSteps(quest, play) {
@@ -57,7 +56,7 @@ export function answer(state, quest, play, input) {
   const steps = buildSteps(quest, play);
   const step = steps[state.step];
   const advance = (next) => {
-    next.step += 1; next.tried = []; next.hintsShown = quest.hintStyle === 'helpers' ? 0 : next.hintsShown;
+    next.step += 1; next.tried = []; next.hintsShown = 0;
     if (next.step >= steps.length) next.status = 'won';
     return next;
   };
@@ -85,9 +84,14 @@ export function answer(state, quest, play, input) {
   return { state: next, events, result: 'wrong' };
 }
 
-export function useHint(state, quest) {
-  const max = quest.hintStyle === 'helpers' ? 1 : MAX_HINTS;
-  if (state.status !== 'play' || state.hintsShown >= max) return { state, events: [] };
+// いまの問題のヒントの数。「考える」の問題だけにある。
+export function hintCount(state, quest, play) {
+  const step = buildSteps(quest, play)[state.step];
+  return step?.phase === 'think' ? step.input.hints?.length ?? 0 : 0;
+}
+
+export function useHint(state, quest, play) {
+  if (state.status !== 'play' || state.hintsShown >= hintCount(state, quest, play)) return { state, events: [] };
   const next = { ...state, hintsShown: state.hintsShown + 1, hintsUsed: state.hintsUsed + 1 };
   return { state: next, events: [ev('hint', next, { level: next.hintsShown })] };
 }
@@ -99,13 +103,10 @@ export function retry(state) {
   return { state: next, events: [ev('quest_retry', next)] };
 }
 
-// いま見せるヒントの文
+// いま見せるヒントの文。いまの問題のものだけ。
 export function hintsFor(state, quest, play) {
-  if (quest.hintStyle === 'helpers') {
-    const step = buildSteps(quest, play)[state.step];
-    return state.hintsShown > 0 && step?.phase === 'think' ? [play.helpers[step.i]] : [];
-  }
-  return quest.hints.slice(0, state.hintsShown);
+  const step = buildSteps(quest, play)[state.step];
+  return step?.phase === 'think' ? (step.input.hints ?? []).slice(0, state.hintsShown) : [];
 }
 
 // 記録から、途中のクエストの状態をとりもどす。なければ null。

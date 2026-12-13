@@ -138,8 +138,10 @@ body:has(.quest) { background: linear-gradient(180deg, var(--night), #35206e 60%
 .go:active, .listen:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
 .listen { background: #fff; align-self: flex-start; }
 .hint { align-self: flex-start; padding: 6px 12px; font-size: 14px; font-weight: 700; color: var(--ink); background: transparent; border: 2px solid var(--ink); border-radius: 999px; }
-.hints { margin: 0; padding: 10px 12px 10px 30px; background: #fff; border-left: 6px solid var(--bulb); font-size: 15px; }
-.message { font-weight: 700; color: #b3123b; }
+.hints { padding: 10px 12px; background: #fff; border-left: 6px solid var(--bulb); font-size: 15px; }
+.hints-title { font-size: 13px; font-weight: 700; }
+.hints ol { margin: 4px 0 0; padding-left: 1.4em; }
+.message { padding: 8px 12px; font-weight: 700; color: #fff; background: #c2174a; border-radius: 8px; }
 .serif { font-size: 17px; font-weight: 700; }
 .reward { padding: 8px 12px; background: var(--ink); color: var(--bulb); font-weight: 700; }
 .password { display: flex; align-items: baseline; gap: 10px; }
@@ -151,6 +153,7 @@ body:has(.quest) { background: linear-gradient(180deg, var(--night), #35206e 60%
 .quest { min-height: 100dvh; }
 .stage { display: flex; flex-direction: column; }
 .stage-enemy { text-wrap: balance; }
+.stage-trouble { align-self: flex-start; }
 @media (max-width: 699px) and (orientation: portrait) {
   .quest { padding: 10px 12px 16px; gap: 10px; }
   .panel { flex: 1; }
@@ -178,3 +181,19 @@ body:has(.quest) { background: linear-gradient(180deg, var(--night), #35206e 60%
   .num { flex: 1 1 220px; }
   .nums .go { flex: 0 0 auto; min-width: 140px; }
 }
+
+/* 正解のとき */
+.panel-right { background: #eafff3; border-color: var(--ink); align-items: flex-start; }
+.stamp { align-self: center; padding: 2px 26px 6px; font-family: var(--display); font-size: clamp(44px, 13vw, 76px); line-height: 1.1; color: #fff; background: var(--sci); border: 4px solid var(--ink); border-radius: 14px; box-shadow: 0 6px 0 var(--ink); transform: rotate(-4deg); animation: stamp .32s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes stamp { from { transform: rotate(-4deg) scale(2.2); opacity: 0; } }
+.right-kind { align-self: center; font-family: var(--display); font-size: 17px; text-align: center; }
+.right-q { font-size: 14px; }
+.right-a { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; width: 100%; background: #fff; border: 3px solid var(--sci); border-radius: 10px; }
+.right-a-label { font-size: 12px; font-weight: 700; }
+.right-a strong { font-size: 20px; line-height: 1.4; }
+.right-note { font-size: 15px; padding-left: 10px; border-left: 4px solid var(--sci); }
+.panel-right .go { align-self: stretch; }
+.panel-shake { animation: shake .34s; }
+@keyframes shake { 20% { transform: translateX(-9px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(4px); } }
+.hp-open { animation: none; }
+@media (prefers-reduced-motion: reduce) { .stamp, .panel-shake { animation: none; } }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildSteps, isCorrect, startQuest, answer, useHint, retry, resume, HEARTS } from './quest.js';
+import { buildSteps, isCorrect, startQuest, answer, useHint, retry, resume, hintsFor, HEARTS } from './quest.js';
 
 const load = (p) => JSON.parse(readFileSync(new URL(`../../content/theme1/${p}`, import.meta.url), 'utf8'));
 const quests = load('quests.json'); const play = load('play.json');
@@ -22,7 +22,10 @@ test('全12クエストに、問題ごとの答え方がそろっている', () 
       else assert.ok(i.n != null || i.nums || i.sum, `${q.id} ${s.q} の答え方が不明`);
       assert.ok(isCorrect(i, right(s)), `${q.id} ${s.q} の正解が正解にならない`);
     }
-    if (q.hintStyle === 'helpers') assert.equal(p.helpers.length, q.think.length);
+    for (const t of p.think) {
+      assert.equal(t.hints?.length, q.hintStyle === 'helpers' ? 1 : 3, `${q.id} のヒントは問題ごとに${q.hintStyle === 'helpers' ? 1 : 3}つ`);
+      assert.ok(t.hints.every((h) => h.trim() !== ''));
+    }
   }
 });
 
@@ -99,10 +102,23 @@ test('コンボは続けて正解すると伸び、まちがえると0にもど�
   state = answer(state, q, p, '5').state; assert.equal(state.combo, 0); assert.equal(state.maxCombo, 2);
 });
 
-test('ヒントは3段階まで。使った回数が記録に残る', () => {
-  const [q, p] = Q(1); let { state } = startQuest(q, p); let n = 0;
+test('ヒントは、いまの問題のもの。問題ごとに3段階まで。使った回数が記録に残る', () => {
+  const [q, p] = Q(1); let { state } = startQuest(q, p); const steps = buildSteps(q, p); let n = 0;
+  assert.deepEqual(hintsFor(state, q, p), [], '聞く の間はヒントなし');
+  while (steps[state.step].phase !== 'think') state = answer(state, q, p, right(steps[state.step])).state;
   for (let i = 0; i < 5; i++) { const r = useHint(state, q, p); state = r.state; n += r.events.length; }
-  assert.equal(state.hintsShown, 3); assert.equal(n, 3);
+  assert.equal(n, 3); assert.deepEqual(hintsFor(state, q, p), p.think[0].hints);
+  state = answer(state, q, p, '160').state;
+  assert.deepEqual(hintsFor(state, q, p), [], '次の問題では、前の問題のヒントは出ない');
+  state = useHint(state, q, p).state;
+  assert.deepEqual(hintsFor(state, q, p), [p.think[1].hints[0]]); assert.equal(state.hintsUsed, 4);
+});
+
+test('ボス戦は、問題ごとに助っ人が1回だけ', () => {
+  const [q, p] = Q(12); let { state } = startQuest(q, p); const steps = buildSteps(q, p);
+  while (steps[state.step].phase !== 'think') state = answer(state, q, p, right(steps[state.step])).state;
+  state = useHint(state, q, p).state; state = useHint(state, q, p).state;
+  assert.deepEqual(hintsFor(state, q, p), p.think[0].hints); assert.equal(state.hintsUsed, 1);
 });
 
 test('途中でやめても、同じ局面の同じ問題から再開できる', () => {
