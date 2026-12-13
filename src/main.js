@@ -4,10 +4,12 @@ import '@fontsource/zen-kaku-gothic-new/japanese-700.css';
 import './style.css';
 import quests from '../content/theme1/quests.json';
 import play from '../content/theme1/play.json';
+import glossary from '../content/theme1/glossary.json';
 import { renderTown } from './ui/town.js';
 import { renderQuest } from './ui/quest.js';
 import { startQuest, resume, clearedIds } from './engine/quest.js';
 import { createStore } from './store.js';
+import { newTerms, termsIn } from './engine/glossary.js';
 
 const root = document.getElementById('root');
 const CHILD = 'local'; // 子どもごとのプロフィールは、あとで足す
@@ -29,7 +31,7 @@ function town() {
 function quest(q) {
   let state = resume(q, store.listEvents(CHILD));
   if (!state) { const s = startQuest(q); state = s.state; save(s.events); }
-  renderQuest(root, { quest: q, play: play[q.id], state, soundOn, onEvents: save, onExit: town });
+  renderQuest(root, { quest: q, play: play[q.id], state, soundOn, glossary, freshTerms: newTerms(quests, play, glossary, q), allTerms: termsIn(q, play, glossary), onEvents: save, onExit: town });
   window.scrollTo(0, 0);
 }
 

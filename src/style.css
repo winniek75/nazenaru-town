@@ -233,3 +233,18 @@ body:has(.quest) { background: linear-gradient(180deg, var(--night), #35206e 60%
 .reveal-a { border-width: 4px; background: #fff; }
 .reveal-a strong { font-size: 26px; color: #1565c9; }
 @media (min-width: 700px), (orientation: landscape) and (min-width: 560px) { .way-text { font-size: clamp(17px, 2.8vh, 22px); } .reveal-a strong { font-size: clamp(26px, 4.4vh, 36px); } }
+
+/* ことばの説明 */
+.term { padding: 0 1px; font: inherit; font-weight: 700; color: #1565c9; background: linear-gradient(transparent 62%, rgba(255,216,74,.75) 62%); border: 0; border-bottom: 2px dotted #1565c9; border-radius: 0; }
+.term[aria-expanded='true'] { background: var(--bulb); }
+.term:focus-visible { outline: 3px solid var(--math); outline-offset: 2px; }
+.term-pop, .term-card { padding: 10px 12px; background: #fff; border: 3px solid #1565c9; border-radius: 12px; display: flex; flex-direction: column; gap: 3px; width: 100%; }
+.term-pop { box-shadow: 0 4px 0 #1565c9; }
+.term-head { display: flex; align-items: baseline; gap: 8px; }
+.term-head strong { font-family: var(--display); font-weight: 400; font-size: 18px; color: #1565c9; }
+.term-yomi { font-size: 12px; font-weight: 700; }
+.term-meaning { font-size: 16px; font-weight: 700; line-height: 1.5; }
+.term-example { font-size: 14px; }
+.newwords { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: #e6f1ff; border: 3px dashed #1565c9; border-radius: 12px; }
+.newwords-title { margin: 0; font-family: var(--display); font-weight: 400; font-size: 15px; color: #1565c9; }
+.again .term-card { margin-top: 8px; }
