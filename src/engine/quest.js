@@ -47,7 +47,7 @@ const keyOf = (input) => JSON.stringify([].concat(input).map((v) => (typeof v ==
 const ev = (type, state, data = {}) => ({ type, questId: state.questId, data: { ...data, state } });
 
 export function startQuest(quest) {
-  const state = { questId: quest.id, step: 0, hearts: HEARTS, hits: 0, combo: 0, maxCombo: 0, hintsShown: 0, hintsUsed: 0, misses: 0, retries: 0, revealed: 0, tried: [], told: [], status: 'play' };
+  const state = { questId: quest.id, step: 0, hearts: HEARTS, hits: 0, combo: 0, maxCombo: 0, hintsShown: 0, hintsUsed: 0, misses: 0, retries: 0, revealed: 0, scriptShown: false, tried: [], told: [], status: 'play' };
   return { state, events: [ev('quest_start', state)] };
 }
 
@@ -140,6 +140,13 @@ export function retry(state) {
 export function hintsFor(state, quest, play) {
   const step = buildSteps(quest, play)[state.step];
   return step?.phase === 'think' ? (step.input.hints ?? []).slice(0, state.hintsShown) : [];
+}
+
+// 指令の文章を見せる。聞き取れなかったときの助け。見たことは記録に残る。
+export function showScript(state) {
+  if (state.scriptShown) return { state, events: [] };
+  const next = { ...state, scriptShown: true };
+  return { state: next, events: [ev('listen_text', next)] };
 }
 
 // 記録から、途中のクエストの状態をとりもどす。なければ null。

@@ -1,5 +1,5 @@
 // クエストの画面。進行の判定は engine/quest.js にまかせ、ここは見せるだけ。
-import { buildSteps, answer, useHint, retry, hintsFor, hintCount, canReveal, reveal, HEARTS } from '../engine/quest.js';
+import { buildSteps, answer, useHint, retry, hintsFor, hintCount, canReveal, reveal, showScript, HEARTS } from '../engine/quest.js';
 import { POWERS } from './town.js';
 import { el, button } from './dom.js';
 
@@ -13,6 +13,18 @@ export function renderQuest(root, { quest, play, state: initial, soundOn, onEven
   const audio = soundOn ? new Audio(`/audio/theme1/q${String(quest.no).padStart(2, '0')}.mp3`) : null;
 
   let flash = null; // 正解した直後に見せる結果。「つぎへ」で消える
+  let view = null; // 見直している問題の番号。null なら、いまの問題
+  let plays = 0; // 指令を聞いた回数
+  let audioBroken = false;
+  const playAudio = () => {
+    if (!audio) return;
+    audio.currentTime = 0;
+    audio.play().then(() => { plays += 1; if (plays <= 2 && view == null && !flash && steps[state.step]?.phase === 'listen') draw(); }).catch(() => { audioBroken = true; draw(); });
+  };
+  audio?.addEventListener('error', () => { audioBroken = true; draw(); });
+  const listenButton = () => button('listen', plays === 0 ? '指令を聞く' : `もう一度聞く（${plays}回聞いた）`, playAudio);
+  // 文章を見てよいのは、音声なしのとき、音声が出ないとき、文章を出したあと
+  const scriptOpen = () => !audio || audioBroken || state.scriptShown;
   let shake = false;
   const apply = (r, msg) => { state = r.state; if (r.events.length) onEvents(r.events); message = msg ?? ''; draw(); };
   const submit = (input) => {
@@ -38,20 +50,40 @@ export function renderQuest(root, { quest, play, state: initial, soundOn, onEven
   };
   const stuckButton = () => button('stuck', 'わからない。答えを見る', showAnswer);
 
-  function lookBack(step) {
+  function lookBack() {
     const box = el('div', 'lookback');
+    if (state.step > 0) box.append(button('prev', 'まえの問題を見直す', () => { view = state.step - 1; message = ''; draw(); }));
     const order = el('details', 'again'); order.append(el('summary', null, '指令をもう一度'));
-    if (audio) order.append(button('listen', '指令を聞く', () => { audio.currentTime = 0; audio.play().catch(() => {}); }));
+    if (audio && !audioBroken) order.append(listenButton());
     order.append(el('p', 'subtitle', quest.listen.script)); box.append(order);
     const more = el('details', 'again'); more.append(el('summary', null, '資料をもう一度見る'), el('p', 'material', quest.read)); box.append(more);
-    const done = steps.slice(0, state.step).filter((s) => s.phase === 'listen' || s.phase === 'think');
-    if (done.length) {
-      const past = el('details', 'again'); past.append(el('summary', null, `ここまでの問題と答え（${done.length}）`));
-      const dl = el('dl', 'past');
-      done.forEach((s) => { dl.append(el('dt', null, s.q), el('dd', null, `${s.a}${s.note ? `（${s.note}）` : ''}`)); });
-      past.append(dl); box.append(past);
-    }
     return box;
+  }
+
+  // 前の問題の見直し。見るだけで、答え直しはできない。
+  function review(panel) {
+    const s = steps[view]; const label = PHASES.find(([k]) => k === s.phase)[1];
+    panel.classList.add('panel-review');
+    panel.append(el('p', 'review-tag', `見直し　${view + 1}／${state.step}`), el('h2', 'panel-title', s.phase === 'think' ? `${label} ${s.i + 1}／${quest.think.length}` : label));
+    if (s.phase === 'listen') {
+      if (audio && !audioBroken) panel.append(listenButton());
+      if (scriptOpen() || steps[state.step].phase !== 'listen') panel.append(el('p', 'subtitle', quest.listen.script));
+    }
+    if (s.phase === 'read') panel.append(el('p', 'material', quest.read));
+    else if (s.phase === 'tell') {
+      const p = el('p', 'tell-line'); const parts = quest.tell.template.split('（　）');
+      parts.forEach((text, i) => { p.append(document.createTextNode(text)); if (i === parts.length - 1) return; const spec = play.tell[i]; const v = [].concat(state.told?.[i] ?? [])[0]; p.append(el('span', i <= s.i ? 'blank blank-done' : 'blank', i <= s.i ? (spec.c ? spec.c[v] ?? '' : String(v ?? '')) : '　　')); });
+      panel.append(p);
+    } else {
+      panel.append(el('p', 'question', s.q));
+      const ans = el('p', 'right-a'); ans.append(el('span', 'right-a-label', '答え'), el('strong', null, s.a)); panel.append(ans);
+      if (s.note) panel.append(el('p', 'right-note', s.note));
+    }
+    const row = el('div', 'review-nav');
+    const prev = button('prev', 'まえへ', () => { view -= 1; draw(); }); prev.disabled = view === 0;
+    const next = button('prev', 'つぎへ', () => { view += 1; if (view >= state.step) view = null; draw(); });
+    row.append(prev, next); panel.append(row);
+    panel.append(button('go', 'いまの問題にもどる', () => { view = null; draw(); }));
   }
 
   function inputFor(step) {
@@ -127,21 +159,27 @@ export function renderQuest(root, { quest, play, state: initial, soundOn, onEven
     page.append(stage);
 
     const step = steps[Math.min(state.step, steps.length - 1)];
-    const nav = el('ol', 'phases'); const now = state.status === 'won' ? 4 : PHASES.findIndex(([k]) => k === step.phase);
+    const nav = el('ol', 'phases'); const now = view != null ? PHASES.findIndex(([k]) => k === steps[view].phase) : state.status === 'won' ? 4 : PHASES.findIndex(([k]) => k === step.phase);
     PHASES.forEach(([, label], i) => { const li = el('li', i === now ? 'phase phase-now' : i < now ? 'phase phase-done' : 'phase', label); if (i === now) li.setAttribute('aria-current', 'step'); nav.append(li); });
     page.append(nav);
 
     const panel = el('section', shake ? 'panel panel-shake' : 'panel'); shake = false;
+    if (view != null) { review(panel); page.append(panel); root.append(page); return; }
     if (flash) {
       const f = flash;
       if (f.reveal) {
         panel.classList.add('panel-reveal');
-        panel.append(el('h2', 'panel-title', '答えを見て、たしかめよう'), el('p', 'calm', 'わからないときに答えを見るのも、りっぱな作戦。考え方を1つ持って帰ろう。'));
-        if (f.step.phase !== 'tell') panel.append(el('p', 'right-q', f.step.q));
+        panel.append(el('h2', 'panel-title', '答えを見て、たしかめよう'));
+        if (f.step.phase !== 'tell') panel.append(el('p', 'question', f.step.q));
+        if (f.ways.length) {
+          const names = f.ways.length === 1 ? ['助っ人のひとこと'] : ['まず、ここを見る', 'つぎに、こう考える', 'さいごに、計算やたしかめ'];
+          const ol = el('ol', 'ways');
+          f.ways.forEach((h, i) => { const li = el('li', 'way'); const body = el('div', 'way-body'); body.append(el('span', 'way-name', names[i] ?? ''), el('span', 'way-text', h)); li.append(el('span', 'way-no', String(i + 1)), body); ol.append(li); });
+          panel.append(ol, el('p', 'so', 'だから'));
+        }
         const ans = el('p', 'right-a reveal-a'); ans.append(el('span', 'right-a-label', '答え'), el('strong', null, f.said)); panel.append(ans);
         if (f.step.note) panel.append(el('p', 'right-note', f.step.note));
-        if (f.ways.length) { const box = el('div', 'hints'); box.append(el('p', 'hints-title', '考え方')); const ol = el('ol'); f.ways.forEach((h) => ol.append(el('li', null, h))); box.append(ol); panel.append(box); }
-        if (f.step.phase === 'think') panel.append(el('p', 'calm', 'シャッターは1まい開いた。コンボは0からやり直し。やる気は減らない。'));
+        panel.append(el('p', 'calm', f.step.phase === 'think' ? 'わからないときに答えを見るのも、りっぱな作戦。シャッターは1まい開いたよ。やる気は減らない。コンボは0からやり直し。' : 'わからないときに答えを見るのも、りっぱな作戦。'));
         const next = button('go', f.last ? 'とどめをさす' : 'わかった。つぎへ', () => { flash = null; draw(); });
         panel.append(next); page.append(panel); root.append(page); next.focus({ preventScroll: true });
         return;
@@ -166,17 +204,21 @@ export function renderQuest(root, { quest, play, state: initial, soundOn, onEven
       panel.append(button('go', 'ヒントつきで、もう一度', () => apply(retry(state))));
     } else if (step.phase === 'listen') {
       panel.append(el('h2', 'panel-title', '指令を聞いて、弱点を見つけよう'));
-      if (audio) panel.append(button('listen', '指令を聞く', () => { audio.currentTime = 0; audio.play().catch(() => {}); }));
-      panel.append(el('p', 'subtitle', quest.listen.script), el('p', 'question', step.q), inputFor(step));
+      if (state.step > 0) panel.append(button('prev', 'まえの問題を見直す', () => { view = state.step - 1; message = ''; draw(); }));
+      if (audio && !audioBroken) panel.append(listenButton());
+      if (scriptOpen()) panel.append(el('p', 'subtitle', quest.listen.script));
+      else if (plays >= 2 || state.tried.length >= 1) panel.append(button('hint', '聞き取れない。文章で読む', () => apply(showScript(state), message)));
+      else panel.append(el('p', 'calm', plays === 0 ? '耳で聞いて答えよう。文章は出ないよ。' : 'もう一度聞いてもいいよ。2回聞いてもむずかしいときは、文章で読める。'));
+      panel.append(el('p', 'question', step.q), inputFor(step));
       if (canReveal(state, quest, play)) panel.append(stuckButton());
     } else if (step.phase === 'read') {
-      panel.append(el('h2', 'panel-title', '資料を読んで、わざを決めよう'), el('p', 'material', quest.read));
+      panel.append(el('h2', 'panel-title', '資料を読んで、わざを決めよう'), button('prev', 'まえの問題を見直す', () => { view = state.step - 1; draw(); }), el('p', 'material', quest.read));
       if (quest.safety) panel.append(el('p', 'safety', quest.safety));
       panel.append(button('go', '読んだ。バトル開始', () => submit('next')));
     } else {
       const title = step.phase === 'think' ? `こうげき ${step.i + 1}／${quest.think.length}${step.power ? `　${step.power}のシャッター` : ''}` : 'とどめ。理由を伝えよう';
       panel.append(el('h2', 'panel-title', title));
-      panel.append(lookBack(step));
+      panel.append(lookBack());
       panel.append(step.phase === 'tell' ? tellLine(step) : el('p', 'question', step.q), inputFor(step));
       if (step.phase === 'think') {
         const shown = hintsFor(state, quest, play); const max = hintCount(state, quest, play);

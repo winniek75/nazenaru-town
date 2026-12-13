@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildSteps, isCorrect, startQuest, answer, useHint, retry, resume, hintsFor, canReveal, reveal, HEARTS } from './quest.js';
+import { buildSteps, isCorrect, startQuest, answer, useHint, retry, resume, hintsFor, canReveal, reveal, showScript, HEARTS } from './quest.js';
 
 const load = (p) => JSON.parse(readFileSync(new URL(`../../content/theme1/${p}`, import.meta.url), 'utf8'));
 const quests = load('quests.json'); const play = load('play.json');
@@ -172,4 +172,12 @@ test('聞き取りと「伝える」は、2回まちがえると答えを見ら�
   while (steps[state.step].phase !== 'tell') state = answer(state, q, p, right(steps[state.step])).state;
   state = answer(state, q, p, [1]).state; state = answer(state, q, p, [2]).state;
   state = reveal(state, q, p).state; assert.deepEqual(state.told, [[0]]);
+});
+
+test('指令の文章は、最初はかくれている。見せたことは1回だけ記録に残り、再開しても覚えている', () => {
+  const [q, p] = Q(1); const { state, events } = startQuest(q, p);
+  assert.equal(state.scriptShown, false);
+  const a = showScript(state); assert.equal(a.state.scriptShown, true); assert.equal(a.events[0].type, 'listen_text');
+  assert.equal(showScript(a.state).events.length, 0);
+  assert.equal(resume(q, [...events, ...a.events]).scriptShown, true);
 });

@@ -212,3 +212,24 @@ body:has(.quest) { background: linear-gradient(180deg, var(--night), #35206e 60%
 .reveal-a { border-color: var(--math); }
 .panel-reveal .go { align-self: stretch; }
 .panel-reveal .right-note { border-left-color: var(--math); }
+
+/* 見直し */
+.prev { align-self: flex-start; padding: 6px 12px; font-size: 14px; font-weight: 700; color: var(--ink); background: #fff; border: 2px solid var(--ink); border-radius: 999px; }
+.prev:disabled { opacity: .35; cursor: default; }
+.prev:focus-visible { outline: 3px solid var(--math); outline-offset: 3px; }
+.panel-review { background: #f1eef9; border-style: dashed; }
+.review-tag { align-self: flex-start; padding: 1px 10px; font-size: 13px; font-weight: 700; color: var(--cream); background: var(--ink); border-radius: 999px; }
+.review-nav { display: flex; gap: 8px; }
+.review-nav .prev { flex: 1; padding: 10px 12px; text-align: center; border-radius: 10px; }
+/* 答えを見たときの考え方 */
+.ways { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 8px; }
+.way { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; background: #fff; border: 3px solid var(--ink); border-radius: 12px; }
+.way-no { flex: none; width: 34px; height: 34px; display: grid; place-items: center; font-family: var(--display); font-size: 18px; color: var(--ink); background: var(--bulb); border: 3px solid var(--ink); border-radius: 50%; }
+.way-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.way-name { font-size: 12px; font-weight: 700; color: #1565c9; }
+.way-text { font-size: 17px; font-weight: 700; line-height: 1.5; }
+.so { align-self: center; font-family: var(--display); font-size: 16px; }
+.so::after { content: ''; display: block; width: 0; height: 0; margin: 2px auto 0; border: 9px solid transparent; border-top-color: var(--ink); border-bottom: 0; }
+.reveal-a { border-width: 4px; background: #fff; }
+.reveal-a strong { font-size: 26px; color: #1565c9; }
+@media (min-width: 700px), (orientation: landscape) and (min-width: 560px) { .way-text { font-size: clamp(17px, 2.8vh, 22px); } .reveal-a strong { font-size: clamp(26px, 4.4vh, 36px); } }
