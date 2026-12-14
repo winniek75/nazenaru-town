@@ -10,6 +10,7 @@ import { renderQuest } from './ui/quest.js';
 import { startQuest, resume, clearedIds } from './engine/quest.js';
 import { createStore } from './store.js';
 import { newTerms, termsIn } from './engine/glossary.js';
+import { rewardFor, wallet, powers } from './engine/rewards.js';
 
 const root = document.getElementById('root');
 const CHILD = 'local'; // 子どもごとのプロフィールは、あとで足す
@@ -17,21 +18,35 @@ let storage; try { storage = window.localStorage; } catch { storage = { getItem(
 const store = createStore(storage);
 let soundOn = true; try { soundOn = storage.getItem('nazenaru.sound') !== 'off'; } catch { /* 保存できない端末 */ }
 
-const save = (events) => events.forEach((e) => store.appendEvent({ ...e, childId: CHILD, at: Date.now() }));
+const put = (e) => store.appendEvent({ ...e, childId: CHILD, at: Date.now() });
+// 出来事を保存する。クリアのときは、ごほうびを計算して記録し、画面に返す。
+function save(events, q) {
+  const firstTime = q ? !clearedIds(store.listEvents(CHILD)).includes(q.id) : false;
+  events.forEach(put);
+  const clear = events.find((e) => e.type === 'quest_clear');
+  if (!clear || !q) return null;
+  const reward = rewardFor(q, clear.data, firstTime);
+  put({ type: 'reward', questId: q.id, data: reward });
+  return { ...reward, firstTime, wallet: wallet(store.listEvents(CHILD)) };
+}
 
-function town() {
+function town(justCleared) {
+  const log = store.listEvents(CHILD);
   renderTown(root, {
-    quests, cleared: clearedIds(store.listEvents(CHILD)), persistent: store.persistent, soundOn,
+    quests, cleared: clearedIds(log), coins: wallet(log), powers: powers(log), persistent: store.persistent, soundOn, justCleared,
     onPlay: quest,
     onSound(on) { soundOn = on; try { storage.setItem('nazenaru.sound', on ? 'on' : 'off'); } catch { /* 保存できない端末 */ } town(); },
   });
-  window.scrollTo(0, 0);
+  if (!justCleared) window.scrollTo(0, 0);
 }
 
 function quest(q) {
   let state = resume(q, store.listEvents(CHILD));
   if (!state) { const s = startQuest(q); state = s.state; save(s.events); }
-  renderQuest(root, { quest: q, play: play[q.id], state, soundOn, glossary, freshTerms: newTerms(quests, play, glossary, q), allTerms: termsIn(q, play, glossary), onEvents: save, onExit: town });
+  renderQuest(root, {
+    quest: q, play: play[q.id], state, soundOn, glossary, freshTerms: newTerms(quests, play, glossary, q), allTerms: termsIn(q, play, glossary),
+    onEvents: (events) => save(events, q), onExit: (st) => town(st.status === 'won' ? q.id : undefined),
+  });
   window.scrollTo(0, 0);
 }
 

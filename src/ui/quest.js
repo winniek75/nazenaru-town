@@ -3,6 +3,7 @@ import { buildSteps, answer, useHint, retry, hintsFor, hintCount, canReveal, rev
 import { POWERS } from './town.js';
 import { el, button } from './dom.js';
 import { splitTerms } from '../engine/glossary.js';
+import { createSfx } from './sfx.js';
 
 const PHASES = [['listen', '聞く'], ['read', '読み解く'], ['think', '考える'], ['tell', '伝える']];
 const keyOf = (v) => JSON.stringify([v]);
@@ -14,6 +15,9 @@ export function renderQuest(root, { quest, play, state: initial, soundOn, glossa
   const audio = soundOn ? new Audio(`/audio/theme1/q${String(quest.no).padStart(2, '0')}.mp3`) : null;
 
   let flash = null; // 正解した直後に見せる結果。「つぎへ」で消える
+  let reward = null; // クリアしたときのごほうび
+  let celebrated = false;
+  const sfx = createSfx(soundOn);
   let view = null; // 見直している問題の番号。null なら、いまの問題
   let plays = 0; // 指令を聞いた回数
   let audioBroken = false;
@@ -27,7 +31,7 @@ export function renderQuest(root, { quest, play, state: initial, soundOn, glossa
   // 文章を見てよいのは、音声なしのとき、音声が出ないとき、文章を出したあと
   const scriptOpen = () => !audio || audioBroken || state.scriptShown;
   let shake = false;
-  const apply = (r, msg) => { state = r.state; if (r.events.length) onEvents(r.events); message = msg ?? ''; draw(); };
+  const apply = (r, msg) => { state = r.state; if (r.events.length) { const got = onEvents(r.events); if (got) reward = got; } message = msg ?? ''; draw(); };
   const submit = (input) => {
     const step = steps[state.step];
     const r = answer(state, quest, play, input);
@@ -37,6 +41,7 @@ export function renderQuest(root, { quest, play, state: initial, soundOn, glossa
       flash = { step, said, combo: r.state.combo, last: r.state.status === 'won' };
     }
     shake = r.result === 'wrong';
+    if (r.result === 'correct' && step.phase !== 'read') sfx.hit(); else if (r.result === 'wrong') sfx.miss();
     const msg = { correct: '', wrong: step.phase === 'think' ? 'ざんねん、はずれ。やる気が1つ減った。' : 'ざんねん、ちがうみたい。もう一度。', repeat: 'それは、さっきためした答え。', empty: '答えを入れてね。', ignored: '' }[r.result];
     apply(r, msg);
   };
@@ -177,7 +182,8 @@ export function renderQuest(root, { quest, play, state: initial, soundOn, glossa
     top.append(button('back', '町へもどる', () => { audio?.pause(); onExit(state); }), el('span', 'quest-no', `クエスト${quest.no}`));
     page.append(top);
 
-    const stage = el('section', 'stage');
+    const wonNow = state.status === 'won' && !flash && view == null;
+    const stage = el('section', wonNow ? 'stage stage-won' : 'stage');
     stage.append(el('p', 'stage-trouble', quest.enemy.trouble), el('h1', 'stage-enemy', quest.enemy.name));
     const hp = el('div', 'hp'); hp.setAttribute('aria-label', `敵の体力 のこり${quest.think.length - state.hits}`);
     quest.think.forEach((_, i) => hp.append(el('span', i < state.hits ? 'hp-slat hp-open' : 'hp-slat')));
@@ -186,7 +192,7 @@ export function renderQuest(root, { quest, play, state: initial, soundOn, glossa
     for (let i = 0; i < HEARTS; i++) hearts.append(el('span', i < state.hearts ? 'heart' : 'heart heart-off'));
     me.append(el('span', 'me-label', 'やる気'), hearts);
     if (state.combo >= 2) me.append(el('span', 'combo', `${state.combo}コンボ`));
-    stage.append(hp, me);
+    if (wonNow) stage.append(el('p', 'stage-open', 'シャッターが開いた!')); else stage.append(hp, me);
     page.append(stage);
 
     const step = steps[Math.min(state.step, steps.length - 1)];
@@ -227,9 +233,22 @@ export function renderQuest(root, { quest, play, state: initial, soundOn, glossa
       return;
     }
     if (state.status === 'won') {
-      panel.append(el('h2', 'panel-title', 'クエストクリア'), el('p', 'serif', quest.win), el('p', 'reward', quest.reward));
-      const pass = el('p', 'password'); pass.append(el('span', 'password-label', '合言葉'), el('strong', null, quest.english)); panel.append(pass);
-      panel.append(button('go', '町へもどる', () => onExit(state)));
+      panel.classList.add('panel-won');
+      panel.append(el('h2', 'won-title', 'クエストクリア'), rich('serif', quest.win));
+      const list = el('ol', 'loot');
+      const row = (cls, label, value, sub) => { const li = el('li', `loot-row ${cls}`); const body = el('div', 'loot-body'); body.append(el('span', 'loot-label', label), el('strong', 'loot-value', value)); if (sub) body.append(el('span', 'loot-sub', sub)); li.append(body); list.append(li); return li; };
+      if (reward) {
+        const coin = row('loot-coin', 'コイン', '+0', reward.parts.map((p) => `${p.label} ${p.coins}`).join('　'));
+        const value = coin.querySelector('.loot-value');
+        if (!celebrated && !matchMedia('(prefers-reduced-motion: reduce)').matches) { let n = 0; const step = Math.max(1, Math.round(reward.coins / 24)); const t = setInterval(() => { n = Math.min(reward.coins, n + step); value.textContent = `+${n}`; if (n >= reward.coins) clearInterval(t); }, 40); } else value.textContent = `+${reward.coins}`;
+        coin.querySelector('.loot-body').append(el('span', 'loot-sub', `さいふ ${reward.wallet.toLocaleString()}コイン`));
+        const ups = Object.entries(reward.powers);
+        if (ups.length) { const li = row('loot-power', 'パワーアップ', ups.map(([k, v]) => `${k} +${v}`).join('　')); const dots = el('span', 'loot-dots'); ups.forEach(([k]) => dots.append(el('span', `lantern lantern-${POWERS[k].key}`, POWERS[k].mark))); li.prepend(dots); }
+        if (reward.firstTime) row('loot-shop', 'お店が育った', quest.reward);
+      } else row('loot-shop', 'お店', quest.reward);
+      row('loot-word', '合言葉を、声に出して言おう', quest.english);
+      panel.append(list, button('go', '町へもどる', () => onExit(state)));
+      if (!celebrated) { celebrated = true; sfx.shutter(); setTimeout(() => sfx.clear(), 450); if (reward) setTimeout(() => sfx.coin(), 1100); }
     } else if (state.status === 'lost') {
       panel.append(el('h2', 'panel-title', 'やる気が切れた'), el('p', 'serif', quest.lose), el('p', 'calm', '何もなくなっていないよ。同じ問題から、ヒントつきでもう一度。'));
       panel.append(button('go', 'ヒントつきで、もう一度', () => apply(retry(state))));

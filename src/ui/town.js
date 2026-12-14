@@ -30,9 +30,8 @@ function shop(q, status, onPlay) {
   const label = `クエスト${q.no} ${q.enemy.name}。${q.enemy.trouble}。弱点は${q.weakness.join('、')}。`;
   const shutter = status === 'closed' ? el('div', 'shutter') : button('shutter', null, () => onPlay(q));
   shutter.setAttribute('aria-label', label + { lit: 'クリアずみ。もう一度いどむ', open: 'いどむ', closed: '前のクエストをクリアすると開く' }[status]);
-  shutter.append(el('span', 'shutter-no', String(q.no)), el('span', 'shutter-mark', status === 'lit' ? '!' : '?'));
-  if (status === 'lit') shutter.append(el('span', 'paper paper-done', q.reward));
-  else shutter.append(el('span', 'paper', q.enemy.trouble));
+  if (status === 'lit') shutter.append(el('span', 'open-mark', '!'), el('span', 'open-sign', q.reward), el('span', 'guest', `${q.enemy.name}も、お客さんに`));
+  else shutter.append(el('span', 'shutter-no', String(q.no)), el('span', 'shutter-mark', '?'), el('span', 'paper', q.enemy.trouble));
   if (status === 'open') shutter.append(el('span', 'knock', 'いどむ'));
   front.append(el('div', 'awning'), lanterns, shutter);
 
@@ -40,7 +39,7 @@ function shop(q, status, onPlay) {
   return li;
 }
 
-export function renderTown(root, { quests, cleared = [], persistent = true, soundOn = true, onPlay, onSound }) {
+export function renderTown(root, { quests, cleared = [], coins = 0, powers = {}, persistent = true, soundOn = true, justCleared, onPlay, onSound }) {
   root.replaceChildren();
   const page = el('main', 'town');
 
@@ -56,12 +55,18 @@ export function renderTown(root, { quests, cleared = [], persistent = true, soun
   const head = el('div', 'street-head');
   head.append(el('h2', 'street-name', 'お店をひらこう商店街'), el('p', 'street-count', `あかり ${cleared.length}／${quests.length}`));
 
+  const status = el('div', 'status');
+  const purse = el('p', 'purse'); purse.append(el('span', 'purse-label', 'さいふ'), el('strong', null, coins.toLocaleString()), el('span', 'purse-unit', 'コイン'));
+  const meter = el('ul', 'meter'); meter.setAttribute('aria-label', '6色パワー');
+  for (const [name, p] of Object.entries(POWERS)) { const li = el('li', 'meter-item'); li.append(el('span', `lantern lantern-${p.key}`, p.mark), el('span', 'meter-value', String(powers[name] ?? 0))); li.setAttribute('aria-label', `${name}パワー ${powers[name] ?? 0}`); meter.append(li); }
+  status.append(purse, meter);
+
   const scroller = el('div', 'street-scroll');
   scroller.tabIndex = 0;
   scroller.setAttribute('role', 'region');
   scroller.setAttribute('aria-label', '商店街。横に動かして12のお店を見る');
   const street = el('ol', 'street');
-  for (const q of quests) street.append(shop(q, shopStatus(quests, cleared, q), onPlay));
+  for (const q of quests) { const li = shop(q, shopStatus(quests, cleared, q), onPlay); if (q.id === justCleared) li.classList.add('shop-new'); if (justCleared && quests[q.no - 2]?.id === justCleared && !cleared.includes(q.id)) li.classList.add('shop-next'); street.append(li); }
   scroller.append(street);
 
   const foot = el('div', 'town-foot');
@@ -69,7 +74,7 @@ export function renderTown(root, { quests, cleared = [], persistent = true, soun
   sound.setAttribute('aria-pressed', String(soundOn));
   foot.append(sound);
   if (!persistent) foot.append(el('p', 'town-note', 'この端末では記録を保存できません。閉じると、進みぐあいは消えます。'));
-  page.append(gate, head, scroller, foot);
+  page.append(gate, status, head, scroller, foot);
   root.append(page);
-  street.querySelector('.shop-open')?.scrollIntoView({ inline: 'start', block: 'nearest' });
+  (street.querySelector('.shop-new') ?? street.querySelector('.shop-open'))?.scrollIntoView({ inline: 'start', block: justCleared ? 'end' : 'nearest' });
 }
