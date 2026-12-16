@@ -13,13 +13,9 @@ import { createProgress, safeStorage, setting, keep } from '../progress.js';
 import { el, button } from '../ui/dom.js';
 import { THREE, V } from './lib.js';
 import { startMusic, setSound, sfx } from './sound.js';
-import { createLearn } from './learn.js';
-import { createThrow } from './stage-throw.js';
-import { createShoot } from './stage-shoot.js';
+import { GAMES } from './games.js';
 
 const $ = (id) => document.getElementById(id), wait = (s) => new Promise((f) => setTimeout(f, s * 1000));
-const STAGE = { 't1-q01': createThrow, 't1-q02': createShoot };
-const LEARN = { 't1-q01': [['パンカット', 'パンを切って「%」がわかる'], ['コインの仕分け', 'コインを分けて「利益」がわかる']], 't1-q02': [['はじき分け', '文をはじいて「事実」と「意見」がわかる'], ['パンならし', 'パンをならして「平均」がわかる']] };
 const SUBJECT = (q) => q.weakness.join('×');
 
 const storage = safeStorage(), progress = createProgress(storage), id = location.hash.slice(1), base = quests.find((q) => q.id === id);
@@ -27,10 +23,13 @@ const goTown = (won) => { if (won) { try { sessionStorage.setItem('nazenaru.clea
 const flat = () => location.replace(`./?flat=${id}`);
 
 async function start() {
-  if (!base || !STAGE[id]) return location.replace('./');
+  if (!base || !GAMES[id]) return location.replace('./');
+  const LEARN = GAMES[id].learn, mod = GAMES[id].load();
   const canvas = $('c'), box = $('stage'); let r; try { r = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch { return flat(); }
   await Promise.all([document.fonts.load('40px "Dela Gothic One"', 'なるほどパン事実意見'), document.fonts.load('700 20px "Zen Kaku Gothic New"', '指令')]).catch(() => {});
   let pr = Math.min(devicePixelRatio, 2); r.setPixelRatio(pr); r.shadowMap.enabled = true;
+  // 影を切るときは、あかりの設定から外す。描画の設定だけ切ると、前の影が焼きついて残る
+  let flatLight = false; const draw3d = r.render.bind(r); r.render = (s, c) => { if (flatLight && !s.userData.flat) { s.userData.flat = true; s.traverse((o) => { if (o.isLight) o.castShadow = false; }); } draw3d(s, c); };
 
   const num = numFor(id, progress.log()), v = variant(base, play[id], num), quest = v.quest, steps = buildSteps(quest, v.play);
   let state = resume(quest, progress.log()), reward = null; if (!state) { const s = startQuest(quest); if (num) s.state.num = num; state = s.state; progress.save(s.events); }
@@ -79,7 +78,7 @@ async function start() {
   const PH = [['listen', '聞く'], ['read', '読み解く'], ['think', '考える'], ['tell', '伝える']];
   function ask() {
     return new Promise((finish) => {
-      let entry = '', msg = '', picked = new Set(); const s = cur(), sp = s.input, close = async (x) => { $('calc').hidden = true; finish(x); };
+      let entry = '', msg = '', picked = new Set(), split = null; const s = cur(), sp = s.input, close = async (x) => { $('calc').hidden = true; finish(x); };
       const send = async (input) => {
         const x = answer(state, quest, v.play, input); if (x.result === 'empty') { msg = '答えを入れてね。'; return draw(); } if (x.result === 'repeat') { msg = 'それは、さっきためした答え。'; return draw(); }
         apply(x); if (x.result === 'correct') { if (s.phase === 'read') sfx('pick'); else { sfx('right'); if (s.phase !== 'think') { $('calc').hidden = true; pow('正解!'); await wait(1); } else pow('正解!'); } return close('correct'); }
@@ -106,6 +105,12 @@ async function start() {
         } else if (sp?.c) {
           k.push(note); const multi = !sp.any && sp.ok.length > 1, list = el('div', 'choices'); sp.c.forEach((t, i) => { const b = button('choice', sp.b?.[i] ?? t, () => { if (!multi) return send([i]); picked.has(i) ? picked.delete(i) : picked.add(i); b.setAttribute('aria-pressed', String(picked.has(i))); }); if (multi) b.setAttribute('aria-pressed', 'false'); else if (state.tried.includes(JSON.stringify([i]))) b.disabled = true; list.append(b); }); k.push(list); if (multi) k.push(button('go', 'これで決定', () => send([...picked])));
         }
+        else if (sp?.sum != null) {
+          k.push(note); split ??= sp.parts.map(() => 0); const rest = el('p', 'rest'), list = el('div', 'splits'), done = button('go', 'これで決定', () => send(split.map(String)));
+          const sync = () => { const d = sp.sum - split.reduce((a, b) => a + b, 0); rest.textContent = d === 0 ? `ぴったり${sp.sum.toLocaleString('en-US')}${sp.unit}!` : d > 0 ? `あと${d.toLocaleString('en-US')}${sp.unit}、どこかに入れよう` : `${(-d).toLocaleString('en-US')}${sp.unit}、多いよ`; rest.className = d === 0 ? 'rest ok' : 'rest'; done.disabled = d !== 0; };
+          sp.parts.forEach((name, i) => { const w = el('label', 'split'), x = el('input'), o = el('output', null, split[i].toLocaleString('en-US')); Object.assign(x, { type: 'range', min: 0, max: sp.sum, step: 100 }); x.value = split[i]; x.addEventListener('input', () => { const others = split.reduce((a, b, j) => (j === i ? a : a + b), 0); split[i] = Math.min(Number(x.value), sp.sum - others); x.value = split[i]; o.textContent = split[i].toLocaleString('en-US'); sync(); }); w.append(el('span', null, name), x, o); list.append(w); });
+          k.push(list, rest, done); sync();
+        }
         if (s.phase === 'think') { const row = el('div', 'row'), more = hintCount(state, quest, v.play) - state.hintsShown; row.append(more > 0 ? button('sub', state.hintsShown ? `もっとヒント（あと${more}）` : 'ヒントをもらう', () => { sfx('key'); apply(useHint(state, quest, v.play)); draw(); }) : button('sub', '答えを見る', toAnswer), button('sub', '見直す', async () => { $('calc').hidden = true; await review(); $('calc').hidden = false; })); k.push(row); }
         else if (s.phase !== 'read' && canReveal(state, quest, v.play)) k.push(button('sub', 'わからない。答えを見る', toAnswer));
         $('paper').replaceChildren(...k); $('calc').hidden = false;
@@ -118,20 +123,20 @@ async function start() {
 
   // ---- 進行 ----
   const shell = {
-    canvas, box, v, get state() { return state; }, get shakeOn() { return shakeOn; }, get panelOpen() { return !$('calc').hidden || !$('card').hidden; }, ask, lost, review, hintCard, hud, pow, tip, advance: () => route(),
+    canvas, box, v, get state() { return state; }, get shakeOn() { return shakeOn; }, get panelOpen() { return !$('calc').hidden || !$('card').hidden; }, ask, lost, review, hintCard, hud, pow, tip, advance: () => route(), given: (i) => progress.log().findLast((e) => e.questId === id && e.type === 'answer' && e.data.phase === 'think' && e.data.i === i && e.data.correct)?.data.input ?? null,
     answer: (input) => { const x = answer(state, quest, v.play, input); if (x.events.length) { state = x.state; const got = progress.save(x.events, quest); if (got) reward = got; } hud(); if (x.result === 'wrong') sfx('wrong'); return x.result; },
     shake: () => { if (shakeOn) shakeAmt = 1; }, get shakeAmount() { return shakeAmt * shakeAmt * .07; },
     say: (s, t = 2) => { $('say').textContent = s; $('say').hidden = false; sayT = t; },
-    placeSay(x, y, z, cam) { const b = $('say'); if (b.hidden) return; const p = V(x, y, z).project(cam), w = b.offsetWidth / 2 + 10; b.style.transform = `translate(${Math.min(W - w, Math.max(w, (p.x * .5 + .5) * W)) - b.offsetWidth / 2}px,${Math.max(84, (-p.y * .5 + .5) * H - b.offsetHeight / 2)}px)`; },
+    placeSay(x, y, z, cam, top = 84) { const b = $('say'); if (b.hidden) return; const p = V(x, y, z).project(cam), w = b.offsetWidth / 2 + 10; b.style.transform = `translate(${Math.min(W - w, Math.max(w, (p.x * .5 + .5) * W)) - b.offsetWidth / 2}px,${Math.max(top, (-p.y * .5 + .5) * H - b.offsetHeight / 2)}px)`; },
   };
-  box.dataset.quest = id; const stage = STAGE[id](shell), L = createLearn({ canvas, onDone: () => { progress.put({ type: 'learn_done', questId: id, data: {} }); $('hud').hidden = false; learnDone?.(); } }); let learnDone = null;
+  box.dataset.quest = id; const { stage: createBoss, lesson } = await mod, stage = createBoss(shell), L = lesson({ canvas, v, onDone: () => { progress.put({ type: 'learn_done', questId: id, data: {} }); $('hud').hidden = false; learnDone?.(); } }); let learnDone = null;
   const learnGame = () => new Promise((f) => { learnDone = f; $('hud').hidden = true; L.start(id, v.num); });
   async function route() {
     if (state.status === 'won') return win(); if (state.status === 'lost') { await lost(); return route(); }
     const s = cur(); $('home').hidden = false;
     if (s.phase === 'listen') { await ask(); return route(); }
     if (s.phase === 'read') {
-      if (!learned()) { const ul = el('ul', 'how'); LEARN[id].forEach(([a, b], i) => { const li = el('li'); li.append(el('b', null, `学習${i + 1}　${a}`), el('span', null, b)); ul.append(li); }); if (await card(el('h2', null, 'ボス戦の前に、学習ゲーム!'), ul, go('学習ゲームをする', true), go('もう知ってる。ボス戦へ', false, 'sub'))) await learnGame(); else progress.put({ type: 'learn_done', questId: id, data: { skipped: true } }); }
+      if (!learned()) { const ul = el('ul', 'how'); LEARN.forEach(([a, b], i) => { const li = el('li'); li.append(el('b', null, LEARN.length > 1 ? `学習${i + 1}　${a}` : a), el('span', null, b)); ul.append(li); }); if (await card(el('h2', null, 'ボス戦の前に、学習ゲーム!'), ul, go('学習ゲームをする', true), go('もう知ってる。ボス戦へ', false, 'sub'))) await learnGame(); else progress.put({ type: 'learn_done', questId: id, data: { skipped: true } }); }
       if (await ask() === 'learn') await learnGame(); return route();
     }
     if (s.phase === 'think') return stage.begin(s.i);
@@ -148,7 +153,7 @@ async function start() {
   let last = 0, n = 0, total = 0, slow = 0;
   r.setAnimationLoop((now) => {
     const raw = last ? (now - last) / 1000 : .016, dt = Math.min(.05, raw); last = now; // 重い端末では、画面のこまかさと影を自動で下げる
-    if (raw < .5) { total += raw; if (++n === 80) { if (total / n > .027 && slow < 3) { slow++; if (slow < 3) { pr = Math.max(1, pr * .72); r.setPixelRatio(pr); size(); } else r.shadowMap.enabled = false; } n = total = 0; } }
+    if (raw < .5) { total += raw; if (++n === 80) { if (total / n > .027 && slow < 3) { slow++; if (slow < 3) { pr = Math.max(1, pr * .72); r.setPixelRatio(pr); size(); } else flatLight = true; } n = total = 0; } }
     if (sayT > 0 && (sayT -= dt) <= 0) $('say').hidden = true; shakeAmt = Math.max(0, shakeAmt - dt * 2.4); if (L.on) { L.step(dt); L.render(r); } else { stage.step(dt); stage.render(r); }
   });
   if (import.meta.env.VITE_TEST) window.__s = () => ({ state, learn: L.state(), stage: stage.state(), num: v.num, play: v.play, learned: learned(), panel: shell.panelOpen });

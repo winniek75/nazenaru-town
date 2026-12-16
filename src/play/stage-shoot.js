@@ -1,5 +1,5 @@
 // クエスト2のボス戦。ゆれる看板の中から、正しい言葉をねらってスタンプを撃つ。
-import { THREE, V, P, INK, Batch, plate, text, at, wrap, hero, town, pool, emit, makePuff, makeConfetti } from './lib.js';
+import { THREE, V, P, INK, Batch, plate, text, at, wrap, hero, town, person, pool, emit, makePuff, makeConfetti } from './lib.js';
 import { sfx } from './sound.js';
 
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math.random() * (b - a);
@@ -18,10 +18,6 @@ function potsun() {
   const mk = (open) => { const m = new Batch(); if (open) m.ball(.16, 0x5a1030, [0, -.33, .64], [1, 1.15, .4]); else m.rope([[-.13, -.3, .66], [0, -.35, .69], [.13, -.3, .66]], .022, .022, INK, false); return m.done(); }, shut = mk(false), yawn = mk(true); head.add(shut, yawn);
   const ant = new THREE.Group(); ant.position.set(0, .66, 0); head.add(ant); const a = new Batch(); a.rope([[0, 0, 0], [.04, .3, 0], [0, .55, 0]], .045, .035, DK); a.ball(.15, P.money, [0, .66, 0]); ant.add(a.done());
   let wake = 0; return { root, set: (k) => { wake = k; }, step(t) { const y = Math.sin(t * .9) > .55 && wake < .7; yawn.visible = y; shut.visible = !y; lids.forEach((l) => { l.rotation.x = -wake * 1.5 + (y ? .25 : 0) - .1; l.position.y = .08; }); ant.rotation.z = (1 - wake) * 1.25 + Math.sin(t * (2 + wake * 7)) * .12; head.rotation.z = (1 - wake) * .2 + Math.sin(t * .9) * .05; man.rotation.z = wake * .12; } };
-}
-function person(i) {
-  const b = new Batch(), C = [P.jp, P.math, P.money, P.sci, P.en, P.soc][i % 6], HR = [0x3a2350, 0x6b3416, 0x1a1233, 0x8a4a2c][i % 4]; b.add(new THREE.CylinderGeometry(.22, .34, .72, 18), C, [0, .58, 0]); for (const s of [-1, 1]) { b.ball(.11, INK, [s * .13, .1, .04], [1, .7, 1.35]); b.rope([[s * .2, .85, 0], [s * .38, .98, .05], [s * .46, 1.22, .08]], .07, .06, C); b.ball(.08, 0xf7c193, [s * .47, 1.28, .09]); }
-  b.ball(.36, 0xf7c193, [0, 1.24, 0]); b.add(new THREE.SphereGeometry(.385, 20, 12, 0, Math.PI * 2, 0, Math.PI * .55), HR, [0, 1.27, -.03], [-.5, 0, 0]); if (i % 2) b.ball(.17, HR, [0, 1.65, -.12]); for (const s of [-1, 1]) b.ball(.042, INK, [s * .12, 1.22, .335], [1, 1.3, .5], undefined, false); b.rope([[-.08, 1.11, .33], [0, 1.07, .345], [.08, 1.11, .33]], .014, .014, 0x7a2340, false); return b.done();
 }
 
 export function createShoot(shell) {

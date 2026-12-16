@@ -56,5 +56,44 @@ test('初めては台本どおり。クリアしたあとは入れ替える。�
   const ev = (type, num) => ({ type, questId: 't1-q01', data: { state: { num } } });
   assert.equal(numFor('t1-q01', []), null); const n = nextNum('t1-q01', null);
   assert.deepEqual(numFor('t1-q01', [ev('quest_clear'), ev('answer', n)]), n);
-  assert.ok(numFor('t1-q01', [ev('quest_clear')])); assert.equal(numFor('t1-q03', [{ type: 'quest_clear', questId: 't1-q03', data: { state: {} } }]), null);
+  assert.ok(numFor('t1-q01', [ev('quest_clear')])); assert.ok(numFor('t1-q03', [{ type: 'quest_clear', questId: 't1-q03', data: { state: {} } }]));
+});
+
+// ---- クエスト3〜12 ----
+const rest = quests.slice(2);
+test('クエスト3〜12：作り直す仕組みに台本の数字を入れると、台本と同じになる', () => {
+  for (const q of rest) {
+    const p = play[q.id], first = variant(q, p, null).num, v = variant(q, p, first);
+    assert.equal(v.quest.read, q.read, q.id); assert.deepEqual(v.quest.tell, q.tell, q.id); assert.deepEqual(v.play.tell, p.tell, q.id);
+    v.quest.think.forEach((t, i) => assert.deepEqual(t, q.think[i], `${q.id} ${i}`)); v.play.think.forEach((t, i) => assert.deepEqual(t, p.think[i], `${q.id} ${i}`)); assert.equal(v.memo.length, q.think.length, q.id);
+  }
+});
+test('クエスト3〜12：何度遊んでも解けて、数字や選択肢がこわれない。直前と同じ問題一式は出ない', () => {
+  for (const q of rest) {
+    const p = play[q.id]; let old = null, before = JSON.stringify(q.think);
+    for (let n = 0; n < 400; n++) {
+      const num = nextNum(q.id, old), v = variant(q, p, num); let { state } = startQuest(v.quest);
+      assert.notEqual(JSON.stringify(v.quest.think), before, q.id); before = JSON.stringify(v.quest.think); old = num;
+      assert.ok(!/undefined|NaN|\d\.\d{3}/.test(JSON.stringify([v.quest, v.play, v.memo])), q.id);
+      for (const s of buildSteps(v.quest, v.play)) {
+        if (s.input) assert.ok(isCorrect(s.input, rightInput(s.input)), `${q.id} ${s.q}`);
+        if (s.phase === 'think') {
+          assert.equal(s.input.hints.length, q.no === 12 ? 1 : 3); const a = s.a.replace(/,/g, '');
+          if (s.input.c) { assert.equal(new Set(s.input.c).size, s.input.c.length, `${q.id} ${s.q}`); for (const k of s.input.ok) assert.ok(a.replace(/[「」]/g, '').includes(s.input.c[k].replace(/[「」,]/g, '')), `${q.id} ${s.q}`); }
+          if (s.input.n != null) assert.ok(a.includes(String(s.input.n)) && Number.isInteger(s.input.n), `${q.id} ${s.q}`);
+        }
+        state = answer(state, v.quest, v.play, s.input ? rightInput(s.input) : 'next').state;
+      }
+      assert.equal(state.status, 'won');
+    }
+  }
+});
+test('クエスト5・6・7・12：入れ替えた計算の答えを、別のやり方で確かめる', () => {
+  let a = null, b = null, c = null, d = null;
+  for (let i = 0; i < 1000; i++) {
+    a = nextNum('t1-q05', a); const A = variant(quests[4], play['t1-q05'], a).play.think.map((t) => t.n), g = a.p - a.c; assert.deepEqual(A.slice(0, 3), [g, a.p * a.n, g * a.n]); assert.ok(A[3] * g >= 3000 && (A[3] - 1) * g < 3000);
+    b = nextNum('t1-q06', b); const B = variant(quests[5], play['t1-q06'], b); assert.equal((100 - b.c) * B.play.tell[1].n, 3000); assert.ok(B.quest.read.includes(`原価${b.c}コイン`));
+    c = nextNum('t1-q07', c); const K = variant(quests[6], play['t1-q07'], c).play.think; assert.equal(K[3].n, c.p * c.x); assert.equal(K[4].n, c.goal);
+    d = nextNum('t1-q12', d); const D = variant(quests[11], play['t1-q12'], d); assert.equal(D.play.think[0].n, 100 + d.pct); assert.equal(D.play.think[1].n, d.pct * 70); assert.ok(D.quest.read.includes((d.pct * 70 * d.days).toLocaleString('en-US')));
+  }
 });

@@ -13,7 +13,7 @@ import { newTerms, termsIn } from './engine/glossary.js';
 import { wallet, powers } from './engine/rewards.js';
 import { variant, numFor } from './engine/vary.js';
 
-const IN_3D = ['t1-q01', 't1-q02']; // 3Dで遊べるクエスト
+const IN_3D = quests.map((q) => q.id); // 3Dで遊べるクエスト
 const root = document.getElementById('root');
 const storage = safeStorage(), progress = createProgress(storage);
 let soundOn = setting(storage, 'nazenaru.sound', 'off'), solid = setting(storage, 'nazenaru.3d', 'off');

@@ -1,5 +1,7 @@
 // 同じクエストをもう一度遊ぶときに、問題を入れ替える。
 // 1回目は台本どおり（num は null）。2回目からは num にもとづいて、問題・答え・ヒントをまとめて作り直す。
+import MORE from './vary-more.js';
+
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const f = (n) => n.toLocaleString('en-US');
 const NO = ['①', '②', '③', '④'];
@@ -94,7 +96,7 @@ const TELL = {
 };
 
 // ---- 共通 ----
-const KIT = { 't1-q01': { first: FIRST1, next: next1, build: build1, memo: memo1, voice: false }, 't1-q02': { first: FIRST2, next: next2, build: build2, memo: memo2, voice: true } };
+const KIT = { 't1-q01': { first: FIRST1, next: next1, build: build1, memo: memo1, voice: false }, 't1-q02': { first: FIRST2, next: next2, build: build2, memo: memo2, voice: true }, ...MORE };
 export const canVary = (id) => id in KIT;
 // 次に遊ぶときの num。old は前に遊んだときの num（台本どおりだったら null）
 export const nextNum = (id, old) => (canVary(id) ? KIT[id].next(old ?? KIT[id].first) : null);
