@@ -6,7 +6,10 @@ import quests from '../content/theme1/quests.json';
 import play from '../content/theme1/play.json';
 import glossary from '../content/theme1/glossary.json';
 import { renderTown } from './ui/town.js';
+import learnData from '../content/theme1/learn.json';
 import { renderQuest } from './ui/quest.js';
+import { renderLearn } from './ui/learn.js';
+import { needsLearn } from './engine/learn.js';
 import { startQuest, resume, clearedIds } from './engine/quest.js';
 import { createStore } from './store.js';
 import { newTerms, termsIn } from './engine/glossary.js';
@@ -40,7 +43,17 @@ function town(justCleared) {
   if (!justCleared) window.scrollTo(0, 0);
 }
 
-function quest(q) {
+function quest(q, skipLearn = false) {
+  if (!skipLearn && needsLearn(store.listEvents(CHILD), q.id, learnData)) {
+    // 初めてのクエスト1だけ、「%」のならう画面とれんしゅう戦を先に出す
+    renderLearn(root, {
+      data: learnData[q.id], soundOn,
+      onDone(how) { put({ type: how === 'skip' ? 'learn_skip' : 'learn_done', questId: q.id, data: {} }); quest(q, true); },
+      onExit() { town(); },
+    });
+    window.scrollTo(0, 0);
+    return;
+  }
   let state = resume(q, store.listEvents(CHILD));
   if (!state) { const s = startQuest(q); state = s.state; save(s.events); }
   renderQuest(root, {

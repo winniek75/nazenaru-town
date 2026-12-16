@@ -4,6 +4,7 @@ import { POWERS } from './town.js';
 import { el, button } from './dom.js';
 import { splitTerms } from '../engine/glossary.js';
 import { createSfx } from './sfx.js';
+import { createBattleStage, POWER_COLORS } from './battle-stage.js';
 
 const PHASES = [['listen', '聞く'], ['read', '読み解く'], ['think', '考える'], ['tell', '伝える']];
 const keyOf = (v) => JSON.stringify([v]);
@@ -18,6 +19,9 @@ export function renderQuest(root, { quest, play, state: initial, soundOn, glossa
   let reward = null; // クリアしたときのごほうび
   let celebrated = false;
   const sfx = createSfx(soundOn);
+  const battle = createBattleStage({ enemy: quest.enemy, quest, color: POWER_COLORS[POWERS[quest.weakness[0]].key], total: quest.think.length, hearts: HEARTS, boss: quest.field === 'ボス戦' });
+  const closeFlash = () => { const last = flash?.last; flash = null; if (last && state.status === 'won') battle.cue('finish', quest.english); draw(); };
+  const leave = () => { audio?.pause(); battle.destroy(); onExit(state); };
   let view = null; // 見直している問題の番号。null なら、いまの問題
   let plays = 0; // 指令を聞いた回数
   let audioBroken = false;
@@ -41,6 +45,7 @@ export function renderQuest(root, { quest, play, state: initial, soundOn, glossa
       flash = { step, said, combo: r.state.combo, last: r.state.status === 'won' };
     }
     shake = r.result === 'wrong';
+    if (step.phase === 'think' && r.result === 'correct') battle.cue('hit'); else if (step.phase === 'think' && r.result === 'wrong') battle.cue('miss');
     if (r.result === 'correct' && step.phase !== 'read') sfx.hit(); else if (r.result === 'wrong') sfx.miss();
     const msg = { correct: '', wrong: step.phase === 'think' ? 'ざんねん、はずれ。やる気が1つ減った。' : 'ざんねん、ちがうみたい。もう一度。', repeat: 'それは、さっきためした答え。', empty: '答えを入れてね。', ignored: '' }[r.result];
     apply(r, msg);
@@ -81,6 +86,7 @@ export function renderQuest(root, { quest, play, state: initial, soundOn, glossa
     const spec = step.input;
     const said = spec.c ? (spec.any ? 'どれをえらんでも正解。自分の考えでえらべる' : spec.ok.map((k) => spec.c[k]).join('、')) : spec.sum != null ? `合計が${spec.sum.toLocaleString()}${spec.unit ?? ''}になれば、どんな分け方でも正解` : step.a;
     flash = { reveal: true, step, said, ways: step.input.hints ?? [], last: r.state.status === 'won' };
+    if (step.phase === 'think') battle.cue('reveal');
     apply(r);
   };
   const stuckButton = () => button('stuck', 'わからない。答えを見る', showAnswer);
@@ -179,20 +185,14 @@ export function renderQuest(root, { quest, play, state: initial, soundOn, glossa
     root.replaceChildren();
     const page = el('main', 'quest'); page.style.setProperty('--c', `var(--${POWERS[quest.weakness[0]].key})`);
     const top = el('div', 'quest-top');
-    top.append(button('back', '町へもどる', () => { audio?.pause(); onExit(state); }), el('span', 'quest-no', `クエスト${quest.no}`));
+    top.append(button('back', '町へもどる', leave), el('span', 'quest-no', `クエスト${quest.no}`));
     page.append(top);
 
     const wonNow = state.status === 'won' && !flash && view == null;
-    const stage = el('section', wonNow ? 'stage stage-won' : 'stage');
-    stage.append(el('p', 'stage-trouble', quest.enemy.trouble), el('h1', 'stage-enemy', quest.enemy.name));
-    const hp = el('div', 'hp'); hp.setAttribute('aria-label', `敵の体力 のこり${quest.think.length - state.hits}`);
-    quest.think.forEach((_, i) => hp.append(el('span', i < state.hits ? 'hp-slat hp-open' : 'hp-slat')));
-    const me = el('div', 'me');
-    const hearts = el('span', 'hearts'); hearts.setAttribute('aria-label', `やる気 ${state.hearts}`);
-    for (let i = 0; i < HEARTS; i++) hearts.append(el('span', i < state.hearts ? 'heart' : 'heart heart-off'));
-    me.append(el('span', 'me-label', 'やる気'), hearts);
-    if (state.combo >= 2) me.append(el('span', 'combo', `${state.combo}コンボ`));
-    if (wonNow) stage.append(el('p', 'stage-open', 'シャッターが開いた!')); else stage.append(hp, me);
+    battle.set({ hits: state.hits, hearts: state.hearts, combo: state.combo });
+    const stage = el('section', wonNow ? 'stage stage-battle stage-won' : 'stage stage-battle');
+    stage.append(el('h1', 'sr-only', `${quest.enemy.name}。こまりごとは${quest.enemy.trouble}`), battle.el);
+    if (wonNow) stage.append(el('p', 'stage-open', 'シャッターが開いた!'));
     page.append(stage);
 
     const step = steps[Math.min(state.step, steps.length - 1)];
@@ -217,7 +217,7 @@ export function renderQuest(root, { quest, play, state: initial, soundOn, glossa
         const ans = el('p', 'right-a reveal-a'); ans.append(el('span', 'right-a-label', '答え'), el('strong', null, f.said)); panel.append(ans);
         if (f.step.note) panel.append(rich('right-note', f.step.note));
         panel.append(el('p', 'calm', f.step.phase === 'think' ? 'わからないときに答えを見るのも、りっぱな作戦。シャッターは1まい開いたよ。やる気は減らない。コンボは0からやり直し。' : 'わからないときに答えを見るのも、りっぱな作戦。'));
-        const next = button('go', f.last ? 'とどめをさす' : 'わかった。つぎへ', () => { flash = null; draw(); });
+        const next = button('go', f.last ? 'とどめをさす' : 'わかった。つぎへ', closeFlash);
         panel.append(next); page.append(panel); root.append(page); next.focus({ preventScroll: true });
         return;
       }
@@ -228,7 +228,7 @@ export function renderQuest(root, { quest, play, state: initial, soundOn, glossa
       if (f.step.phase !== 'tell') panel.append(rich('right-q', f.step.q));
       const ans = el('p', 'right-a'); ans.append(el('span', 'right-a-label', 'きみの答え'), el('strong', null, f.said)); panel.append(ans);
       if (f.step.note) panel.append(rich('right-note', f.step.note));
-      const next = button('go', f.last ? 'とどめをさす' : 'つぎへ', () => { flash = null; draw(); });
+      const next = button('go', f.last ? 'とどめをさす' : 'つぎへ', closeFlash);
       panel.append(next); page.append(panel); root.append(page); next.focus({ preventScroll: true });
       return;
     }
@@ -247,7 +247,7 @@ export function renderQuest(root, { quest, play, state: initial, soundOn, glossa
         if (reward.firstTime) row('loot-shop', 'お店が育った', quest.reward);
       } else row('loot-shop', 'お店', quest.reward);
       row('loot-word', '合言葉を、声に出して言おう', quest.english);
-      panel.append(list, button('go', '町へもどる', () => onExit(state)));
+      panel.append(list, button('go', '町へもどる', leave));
       if (!celebrated) { celebrated = true; sfx.shutter(); setTimeout(() => sfx.clear(), 450); if (reward) setTimeout(() => sfx.coin(), 1100); }
     } else if (state.status === 'lost') {
       panel.append(el('h2', 'panel-title', 'やる気が切れた'), el('p', 'serif', quest.lose), el('p', 'calm', '何もなくなっていないよ。同じ問題から、ヒントつきでもう一度。'));
@@ -276,7 +276,7 @@ export function renderQuest(root, { quest, play, state: initial, soundOn, glossa
         const shown = hintsFor(state, quest, play); const max = hintCount(state, quest, play);
         if (shown.length) { const box = el('div', 'hints'); box.append(el('p', 'hints-title', quest.hintStyle === 'helpers' ? '助っ人のひとこと' : 'この問題のヒント')); const ol = el('ol'); shown.forEach((h) => ol.append(rich(null, h, 'li'))); box.append(ol); panel.append(box); }
         const help = el('div', 'help'); help.append(el('p', 'help-title', 'わからないときは')); panel.append(help);
-        if (state.hintsShown < max) help.append(button('hint', quest.hintStyle === 'helpers' ? '助っ人をよぶ' : state.hintsShown === 0 ? 'この問題のヒントをもらう' : `もっとヒントをもらう（あと${max - state.hintsShown}回）`, () => apply(useHint(state, quest, play), message)));
+        if (state.hintsShown < max) help.append(button('hint', quest.hintStyle === 'helpers' ? '助っ人をよぶ' : state.hintsShown === 0 ? 'この問題のヒントをもらう' : `もっとヒントをもらう（あと${max - state.hintsShown}回）`, () => { battle.cue('help', state.hintsShown); apply(useHint(state, quest, play), message); }));
         else help.append(stuckButton());
       } else if (canReveal(state, quest, play)) {
         panel.append(stuckButton());
