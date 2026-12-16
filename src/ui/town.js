@@ -39,7 +39,7 @@ function shop(q, status, onPlay) {
   return li;
 }
 
-export function renderTown(root, { quests, cleared = [], coins = 0, powers = {}, persistent = true, soundOn = true, justCleared, onPlay, onSound }) {
+export function renderTown(root, { quests, cleared = [], coins = 0, powers = {}, persistent = true, soundOn = true, solid = null, justCleared, onPlay, onSound, onSolid }) {
   root.replaceChildren();
   const page = el('main', 'town');
 
@@ -73,6 +73,7 @@ export function renderTown(root, { quests, cleared = [], coins = 0, powers = {},
   const sound = button('sound', soundOn ? '音声：あり' : '音声：なし（字幕だけ）', () => onSound(!soundOn));
   sound.setAttribute('aria-pressed', String(soundOn));
   foot.append(sound);
+  if (solid != null) { const d = button('sound', solid ? '画面：3D' : '画面：2D', () => onSolid(!solid)); d.setAttribute('aria-label', solid ? '3Dで遊ぶ。おすと2Dに切りかえ' : '2Dで遊ぶ。おすと3Dに切りかえ'); foot.append(d); }
   if (!persistent) foot.append(el('p', 'town-note', 'この端末では記録を保存できません。閉じると、進みぐあいは消えます。'));
   page.append(gate, status, head, scroller, foot);
   root.append(page);

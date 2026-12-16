@@ -10,13 +10,13 @@ test('初めてのクリアで、コインと弱点の色のパワーがもら�
   const r = rewardFor(quests[0], clean, true);
   assert.equal(r.coins, r.parts.reduce((a, p) => a + p.coins, 0));
   assert.deepEqual(r.parts.map((p) => p.label), ['クリア', '3コンボ', 'ノーヒント・ノーミス']);
-  assert.deepEqual(r.powers, { 算数: 10 });
+  assert.deepEqual(r.powers, { 算数: 10, 金融: 10 });
 });
 
 test('ヒントや答えを見ても、クリアのコインは減らない。ボーナスがつかないだけ', () => {
   const base = rewardFor(quests[0], clean, true).parts[0].coins;
   const helped = rewardFor(quests[0], { hintsUsed: 9, misses: 5, retries: 2, revealed: 3, maxCombo: 0 }, true);
-  assert.equal(helped.coins, base); assert.deepEqual(helped.powers, { 算数: 10 });
+  assert.equal(helped.coins, base); assert.deepEqual(helped.powers, { 算数: 10, 金融: 10 });
 });
 
 test('ボス戦はクリアのコインが多く、弱点の色ぜんぶのパワーが上がる', () => {

@@ -8,11 +8,11 @@ import { createSfx } from './sfx.js';
 const PHASES = [['listen', '聞く'], ['read', '読み解く'], ['think', '考える'], ['tell', '伝える']];
 const keyOf = (v) => JSON.stringify([v]);
 
-export function renderQuest(root, { quest, play, state: initial, soundOn, glossary = [], freshTerms = [], allTerms = [], onEvents, onExit }) {
+export function renderQuest(root, { quest, play, state: initial, soundOn, voice = true, glossary = [], freshTerms = [], allTerms = [], onEvents, onExit }) {
   let state = initial;
   let message = '';
   const steps = buildSteps(quest, play);
-  const audio = soundOn ? new Audio(`/audio/theme1/q${String(quest.no).padStart(2, '0')}.mp3`) : null;
+  const audio = soundOn && voice ? new Audio(`/audio/theme1/q${String(quest.no).padStart(2, '0')}.mp3`) : null;
 
   let flash = null; // 正解した直後に見せる結果。「つぎへ」で消える
   let reward = null; // クリアしたときのごほうび

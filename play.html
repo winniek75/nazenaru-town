@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1a1233">
+<meta name="robots" content="noindex">
+<title>クエスト｜ナゼナルタウン by WISE</title>
+</head>
+<body>
+<main id="stage"><canvas id="c" aria-label="3Dの商店街"></canvas><p id="wait">町をじゅんび中…</p>
+<div id="hud" hidden>
+<div class="foe"><b id="foename"></b><div id="slats" role="img"></div></div>
+<div class="me">やる気<div id="hearts" role="img"></div></div>
+<p id="tip" role="status" hidden></p><p id="say" hidden></p><div id="pow" aria-hidden="true" hidden></div>
+<div id="stick" aria-hidden="true" hidden><div id="knob"></div></div><button id="act" type="button" hidden disabled>投げる</button>
+<div id="aim" hidden><p id="aimq"></p><p id="aimm"></p><span id="aimn"></span></div>
+<div id="aimb" hidden><button id="aimhint" type="button">ヒント</button><button id="aimre" type="button">見直す</button></div>
+<button id="fire" type="button" class="go" hidden>ねらう!</button>
+<button id="home" type="button">町へもどる</button>
+</div>
+<div id="learn" hidden><div class="lt"><div class="lh"><b id="lname"></b><div id="dots" role="img"></div><button id="skip" type="button" aria-label="学習をとばしてボス戦へ">とばす</button></div><p id="tell" role="status"></p></div>
+<div id="cutlab" class="lab"></div><div id="labL" class="lab"></div><div id="labR" class="lab"></div><div id="t0" class="lab day" hidden></div><div id="t1" class="lab day" hidden></div><div id="t2" class="lab day" hidden></div><div id="t3" class="lab day" hidden></div>
+<button id="do" type="button"></button><div id="ask"><p id="askq"></p><div id="opts"></div></div></div>
+<section id="calc" aria-label="問題" hidden><div id="paper"></div></section>
+<section id="card" class="card" role="dialog" aria-modal="true" hidden><div id="cardin"></div></section>
+</main>
+<script type="module" src="/src/play/main.js"></script>
+</body>
+</html>
